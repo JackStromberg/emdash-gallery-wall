@@ -20,6 +20,12 @@ export interface UploadedMedia {
 	dominantColor?: string | null;
 }
 
+/** Whether EmDash refused a change because the page isn't the version it was made for. Other conflicts share the code. */
+export function isOutdated(error: unknown): boolean {
+	const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+	return code === "CONFLICT" && !/unique/i.test(String(message));
+}
+
 export const newKey = () => Math.random().toString(36).slice(2, 14).padEnd(12, "0");
 
 export function imageFromMedia(media: UploadedMedia): GalleryImage {
