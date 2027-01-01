@@ -7,6 +7,7 @@
  */
 import { definePlugin, getCollectionInfo } from "emdash";
 import type { ContentAccess, ContentItem, PluginDescriptor } from "emdash";
+import { z } from "astro/zod";
 
 import { version } from "../package.json";
 import { inOrder } from "./gallery-edit.js";
@@ -34,6 +35,7 @@ export interface GalleryWallOptions {
 }
 
 const ORDER_KEY = "gallery-order";
+const orderInput = z.object({ order: z.array(z.string().max(299)).max(10_000) });
 const PAGES = [{ path: "/", label: "Galleries", icon: "image" }];
 
 export function galleryWall(options: GalleryWallOptions = {}): PluginDescriptor<GalleryWallOptions> {
@@ -158,11 +160,9 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 			// Saves the order of the Galleries screen
 			order: {
 				permission: "content:edit_any",
+				input: orderInput,
 				handler: async (ctx) => {
-					const order = (ctx.input as { order?: unknown } | null)?.order;
-					if (!Array.isArray(order) || order.length > 10_000 || !order.every((key) => typeof key === "string" && key.length < 300)) {
-						throw new Error("The order must be a list of galleries");
-					}
+					const { order } = ctx.input as z.infer<typeof orderInput>;
 					await ctx.kv.set(ORDER_KEY, order);
 					return { saved: order.length };
 				},
