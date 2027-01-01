@@ -9,6 +9,7 @@ Gallery Wall improves the Gallery block you already have. Existing galleries pic
 - **Galleries screen:** upload many pictures at once, drag to reorder, add captions, and publish
 - **Four layouts:** justified rows, masonry, equal tiles, and equal tiles that show the whole picture
 - **Full-size viewer:** arrow keys, swipe, captions, and a link to each picture. The Back button closes it.
+- **Slideshow:** a play and pause button in the viewer. It never starts on its own, and the fade is left out for visitors who prefer reduced motion.
 - **Albums:** covers that link to your gallery pages, with a picture count
 - **Galleries in posts:** show the same gallery in any page or post, without copying it
 - **For themes:** a component that shows pictures from any field, such as a product's photos
@@ -26,7 +27,7 @@ Tested with EmDash 1.8.0 on Astro 7 with the Node adapter.
 
 ### Full-size viewer
 
-![One picture filling the window, with its caption, a counter, and previous, next and close buttons](docs/viewer.webp)
+![One picture filling the window, with its caption, a counter, and buttons to play a slideshow, move between pictures and close](docs/viewer.webp)
 
 ### Albums
 
@@ -135,6 +136,8 @@ Open **Plugins**, then the gear next to `gallery-wall`. These apply to every gal
 | Space between pictures | None, Small, Medium, Large | Medium |
 | Captions | Below, over the picture, only in the viewer | Below |
 | When a picture is clicked | Open the viewer, do nothing | Open the viewer |
+| Show a slideshow button in the viewer | On, off | On |
+| Seconds to show each picture in a slideshow | 1 to 60 | 5 |
 | Pictures to show at a time | 0 to 1000 (0 shows them all) | 60 |
 | Word after the number of pictures | Any text | `pictures` |
 

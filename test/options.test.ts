@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook, sitePath, withMedia } from "../src/options.ts";
+import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook, sitePath, slideshowOf, withMedia } from "../src/options.ts";
 
 test("unknown and default choices are dropped", () => {
 	assert.deepEqual(knownLook({ layout: "masonry", gap: "default", captions: 4, shape: "toString", other: "x" }), { layout: "masonry" });
@@ -86,4 +86,12 @@ test("gallery pages", () => {
 	assert.equal(pageOf(193, "x", "-1").end, 60);
 	assert.equal(pageOf(60, 60, "2").pages, 1);
 	assert.deepEqual(pageOf(0, 60, "abc"), { current: 1, pages: 1, start: 0, end: 0 });
+});
+
+test("slideshow settings", () => {
+	assert.equal(slideshowOf({}), 5);
+	assert.equal(slideshowOf({ slideshow: true, slideshowSeconds: 8 }), 8);
+	assert.equal(slideshowOf({ slideshow: false, slideshowSeconds: 8 }), undefined);
+	for (const wrong of [0, -1, NaN, "8", null]) assert.equal(slideshowOf({ slideshowSeconds: wrong }), 5);
+	assert.equal(slideshowOf({ slideshowSeconds: 500 }), 60);
 });

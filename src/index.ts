@@ -17,6 +17,7 @@ import {
 	coverOf,
 	DEFAULT_PER_PAGE,
 	DEFAULT_PREVIEW,
+	DEFAULT_SECONDS,
 	detailsIn,
 	galleryImages,
 	LOOK,
@@ -196,6 +197,18 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 						{ type: "select" as const, label: LOOK[key].label, options: choicesOf(key), default: LOOK[key].fallback },
 					]),
 				),
+				slideshow: {
+					type: "boolean" as const,
+					label: "Show a slideshow button in the viewer",
+					default: true,
+				},
+				slideshowSeconds: {
+					type: "number" as const,
+					label: "Seconds to show each picture in a slideshow",
+					min: 1,
+					max: 60,
+					default: DEFAULT_SECONDS,
+				},
 				perPage: {
 					type: "number" as const,
 					label: "Pictures to show at a time (0 shows all of them)",

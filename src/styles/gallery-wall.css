@@ -321,6 +321,9 @@
 .gallery-wall-viewer__stage[data-loading] > img {
 	opacity: 0.5;
 }
+.gallery-wall-viewer [hidden] {
+	display: none;
+}
 .gallery-wall-viewer .gallery-wall-viewer__step {
 	position: absolute;
 	z-index: 1;
