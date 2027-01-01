@@ -209,11 +209,12 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 					default: "pictures",
 				},
 			},
+			// The editor only has icons for "video", "code", "link", "link-external" and "form". Others show as a plain cube.
 			portableTextBlocks: [
 				{
 					type: "gallery-wall-style",
 					label: "Gallery style",
-					icon: "image",
+					icon: "form",
 					category: "Media",
 					description: "Describe the gallery right after this, or change its look",
 					fields: [
@@ -230,7 +231,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 				{
 					type: "gallery-wall-album",
 					label: "Album",
-					icon: "image",
+					icon: "link",
 					category: "Media",
 					description: "Show covers that link to your gallery pages",
 					fields: [
@@ -251,7 +252,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 				{
 					type: "gallery-wall-embed",
 					label: "Existing gallery",
-					icon: "image",
+					icon: "link",
 					category: "Media",
 					description: "Show a gallery from the Galleries screen here",
 					fields: [
