@@ -28,6 +28,14 @@ If you use a coding agent, point it to [AGENTS.md](AGENTS.md).
 
 If the pictures in the README are now out of date, `npm run screenshots` takes them again. [AGENTS.md](AGENTS.md) explains how it works.
 
+## Translations
+
+The Galleries screen follows the language chosen in the EmDash admin. Its English text is in [src/locales/en.ts](src/locales/en.ts).
+
+To add a language, make a file next to it with your translations under the same names, and add it to `translations` in [src/locales/index.ts](src/locales/index.ts). Anything you leave out stays in English. Keep the parts in square brackets, such as `["title"]`, because they're replaced by values. A plural can have any of the forms your language uses: `zero`, `one`, `two`, `few`, `many` and `other`.
+
+Please only send translations that someone who speaks the language has checked.
+
 ## License
 
 Contributions are released under the project's [MIT license](LICENSE).
