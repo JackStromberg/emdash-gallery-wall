@@ -132,7 +132,7 @@ Gallery Wall is a native plugin, because only native plugins can change how bloc
 
 ## Upgrading
 
-Update the package and rebuild. Each version is made for the admin of a particular EmDash version, so update EmDash and the plugin together. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+Update the package and rebuild. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing
 
