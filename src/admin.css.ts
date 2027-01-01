@@ -7,11 +7,9 @@ export const css = `
 .gwa-push { margin-inline-start: auto; }
 .gwa-quiet { opacity: 0.7; font-size: 0.875rem; }
 .gwa a.gwa-link { text-decoration: underline; }
-.gwa-note { padding: 0.75rem 1rem; border: 1px solid var(--gwa-line); border-radius: 0.5rem; background: var(--gwa-soft); white-space: pre-line; }
-.gwa-note[data-bad] { border-color: #dc2626; }
-.gwa :is(input:not([type=checkbox]), select, textarea) { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--gwa-line); border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; }
-.gwa select option { color: #111; background: #fff; }
-.gwa :is(input, select, textarea, button, [role=button]):focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
+.gwa-note { white-space: pre-line; }
+.gwa-dialog :is(input, textarea) { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--gwa-line); border-radius: 0.5rem; background: transparent; color: inherit; font: inherit; }
+.gwa :is([role=button], .gwa-tile input, .gwa-dialog input, .gwa-dialog textarea, .gwa-steps button):focus-visible { outline: 2px solid #3b82f6; outline-offset: 1px; }
 .gwa-field { display: grid; gap: 0.35rem; align-content: start; }
 .gwa-field > span { font-size: 0.875rem; font-weight: 500; }
 .gwa-panel { display: grid; gap: 1rem; padding: 1rem; border: 1px solid var(--gwa-line); border-radius: 0.75rem; }
