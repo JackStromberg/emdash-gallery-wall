@@ -11,7 +11,7 @@ import { apiFetch, getErrorMessage, parseApiResponse } from "emdash/plugin-utils
 import * as React from "react";
 
 import { css } from "./admin.css.js";
-import { imageFromMedia, inOrder, lookOf, moveItems, newKey, replaceGallery, setInAlbum, sortAlbum, sortImages, withKeys } from "./gallery-edit.js";
+import { imageFromMedia, inOrder, isOutdated, lookOf, moveItems, newKey, replaceGallery, setInAlbum, sortAlbum, sortImages, withKeys } from "./gallery-edit.js";
 import type { Block, UploadedMedia } from "./gallery-edit.js";
 import { choicesOf, coverOf, detailsIn, LOOK, PLUGIN_ID } from "./options.js";
 import type { GalleryImage, LookKey } from "./options.js";
@@ -65,11 +65,13 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 		...(form || body === undefined ? {} : { headers: { "Content-Type": "application/json" } }),
 	});
 	if (!response.ok) {
-		const message = await getErrorMessage(response, "Something went wrong. Try again.");
+		const message = await getErrorMessage(response.clone(), "Something went wrong. Try again.");
+		const { error } = await response.json().catch(() => ({}));
+		if (!isOutdated(error)) throw new Error(message);
 		throw new Error(
-			message.includes("version conflict")
-				? "Someone changed this page after you opened it, so nothing was saved. Go back to Galleries and open it again to get the latest version."
-				: message,
+			path.endsWith("/publish")
+				? "Someone changed this page at the same time, so it wasn't published. Go back to Galleries and open it again to check the latest version."
+				: "Someone changed this page after you opened it, so nothing was saved. Go back to Galleries and open it again to get the latest version.",
 		);
 	}
 	return parseApiResponse<T>(response);
@@ -91,10 +93,11 @@ async function changeAlbum(album: AlbumRow, change: (content: Block[]) => Block[
 	const { status, draftRevisionId, liveRevisionId } = page.item;
 	const unpublished = status !== "published" || (draftRevisionId && draftRevisionId !== liveRevisionId);
 	const data = { [album.field]: change(page.item.data[album.field] ?? []) };
-	await call(entryPathOf(album), "PUT", { data, _rev: page._rev });
+	const saved = await call<{ _rev?: string }>(entryPathOf(album), "PUT", { data, _rev: page._rev });
 	// Someone's unfinished changes to the album page shouldn't go live from here
 	if (unpublished) return false;
-	await call(`${entryPathOf(album)}/publish`, "POST", {});
+	// Only this version, so a change someone saves in between isn't published with it
+	await call(`${entryPathOf(album)}/publish`, "POST", { _rev: saved._rev });
 	return true;
 }
 const publishYourself = (titles: string[]) =>
@@ -419,7 +422,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			const remember = () => setEntry({ item: saved.item, rev: saved._rev, content, at: content.indexOf(gallery) });
 			remember();
 			if (publish) {
-				await call(`${entryPathOf(here)}/publish`, "POST", {});
+				await call(`${entryPathOf(here)}/publish`, "POST", { _rev: saved._rev });
 				saved = await call(entryPathOf(here));
 				remember();
 			}

@@ -6,7 +6,7 @@ import test from "node:test";
 registerHooks({
 	resolve: (name, context, next) => next(name.startsWith("./") ? name.replace(/\.js$/, ".ts") : name, context),
 });
-const { imageFromMedia, inOrder, lookOf, moveItems, replaceGallery, setInAlbum, sortAlbum, sortImages, withKeys } = await import("../src/gallery-edit.ts");
+const { imageFromMedia, inOrder, isOutdated, lookOf, moveItems, replaceGallery, setInAlbum, sortAlbum, sortImages, withKeys } = await import("../src/gallery-edit.ts");
 
 const list = (...keys: string[]) => keys.map((_key) => ({ _key }));
 const keys = (images: Array<{ _key?: string }>) => images.map((image) => image._key).join("");
@@ -23,6 +23,14 @@ test("moving pictures", () => {
 test("sorting is by caption, with numbers in order", () => {
 	const sorted = sortImages([{ caption: "10. x" }, { alt: "2. x" }, { caption: "1. x" }]);
 	assert.deepEqual(sorted.map((image) => image.caption ?? image.alt), ["1. x", "2. x", "10. x"]);
+});
+
+test("only a newer version of the page counts as outdated", () => {
+	assert.equal(isOutdated({ code: "CONFLICT", message: "Content has been modified since last read (version conflict)" }), true);
+	assert.equal(isOutdated({ code: "CONFLICT", message: "Revision precondition did not match" }), true);
+	assert.equal(isOutdated({ code: "CONFLICT", message: "Unique constraint violation" }), false);
+	assert.equal(isOutdated({ code: "ENTRY_LOCKED", message: "Locked" }), false);
+	assert.equal(isOutdated(undefined), false);
 });
 
 test("missing and repeated keys are replaced", () => {
