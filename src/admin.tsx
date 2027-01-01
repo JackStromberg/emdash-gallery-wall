@@ -4,7 +4,7 @@
  * A gallery is a page with a Gallery block, so this screen saves through EmDash's own content and media
  * addresses. The signed-in user's permissions, revisions and edit locks all apply as usual.
  */
-import { Button, Loader } from "@cloudflare/kumo";
+import { Banner, Button, Checkbox, Input, InputArea, Loader, Select } from "@cloudflare/kumo";
 import { MediaPickerModal } from "@emdash-cms/admin";
 import { useLingui } from "@lingui/react";
 import type { PluginAdminExports } from "emdash";
@@ -128,11 +128,7 @@ function Thumb({ image }: { image: GalleryImage }) {
 }
 
 function Note({ bad, children }: { bad?: boolean; children: React.ReactNode }) {
-	return (
-		<div className="gwa-note" role={bad ? "alert" : "status"} data-bad={bad ? "" : undefined}>
-			{children}
-		</div>
-	);
+	return <Banner variant={bad ? "error" : "secondary"} role={bad ? "alert" : "status"} className="gwa-note" description={children} />;
 }
 
 function GalleriesPage() {
@@ -220,17 +216,20 @@ function GalleriesPage() {
 					</Button>
 				</div>
 				{overview.galleries.length > 8 && (
-					<input type="search" aria-label={t("galleries.search")} placeholder={t("galleries.search")} value={search} onChange={(event) => setSearch(event.target.value)} />
+					<Input type="search" aria-label={t("galleries.search")} placeholder={t("galleries.search")} value={search} onChange={(event) => setSearch(event.target.value)} />
 				)}
 				{problem && <Note bad>{problem}</Note>}
 				{notice && <Note>{notice}</Note>}
 				{outOfOrder.length > 0 && (
-					<div className="gwa-note gwa-row">
-						<span>{t("albums.different", { albums: outOfOrder.map((album) => `“${album.title}”`).join(", ") })}</span>
-						<Button size="sm" className="gwa-push" disabled={applying} onClick={() => void applyOrder()}>
-							{applying ? t("albums.updating") : t("albums.use-order", { count: outOfOrder.length })}
-						</Button>
-					</div>
+					<Banner
+						variant="secondary"
+						description={t("albums.different", { albums: outOfOrder.map((album) => `“${album.title}”`).join(", ") })}
+						action={
+							<Banner.Action disabled={applying} onClick={() => void applyOrder()}>
+								{applying ? t("albums.updating") : t("albums.use-order", { count: outOfOrder.length })}
+							</Banner.Action>
+						}
+					/>
 				)}
 				{overview.galleries.length === 0 && <Note>{t("galleries.none")}</Note>}
 				{overview.galleries.length > 0 && shown.length === 0 && <Note>{t("galleries.no-match")}</Note>}
@@ -540,16 +539,14 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			{error && <Note bad>{error}</Note>}
 			{notice && <Note>{notice}</Note>}
 
-			<label className="gwa-field">
-				<span>{t("gallery.title")}</span>
-				<input value={title} maxLength={200} autoFocus={!row} onChange={(event) => change(setTitle)(event.target.value)} />
-			</label>
-
-			<label className="gwa-field">
-				<span>{t("gallery.description")}</span>
-				<textarea rows={3} value={description} onChange={(event) => change(setDescription)(event.target.value)} />
-				<span className="gwa-quiet">{t("gallery.description-help")}</span>
-			</label>
+			<Input label={t("gallery.title")} value={title} maxLength={200} autoFocus={!row} onChange={(event) => change(setTitle)(event.target.value)} />
+			<InputArea
+				label={t("gallery.description")}
+				description={t("gallery.description-help")}
+				rows={3}
+				value={description}
+				onChange={(event) => change(setDescription)(event.target.value)}
+			/>
 
 			<DropArea disabled={working} onFiles={(files) => void upload(files)}>
 				<strong>{t("gallery.drop")}</strong>
@@ -627,26 +624,25 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			<section className="gwa-panel">
 				<h2>{t("look")}</h2>
 				<div className="gwa-fields">
-					<label className="gwa-field">
-						<span>{t("look.columns")}</span>
-						<select value={columns} onChange={(event) => change(setColumns)(Number(event.target.value))}>
-							{[...new Set([1, 2, 3, 4, 5, 6, columns])].map((count) => (
-								<option key={count}>{count}</option>
-							))}
-						</select>
-					</label>
+					<Select
+						className="w-full"
+						label={t("look.columns")}
+						value={columns}
+						onValueChange={(count) => count && change(setColumns)(count)}
+						items={[...new Set([1, 2, 3, 4, 5, 6, columns])].map((count) => ({ value: count, label: String(count) }))}
+					/>
 					{LOOK_KEYS.map((key) => (
-						<label key={key} className="gwa-field">
-							<span>{t(`look.${key}`)}</span>
-							<select value={look[key] ?? "default"} onChange={(event) => change(setLook)({ ...look, [key]: event.target.value })}>
-								<option value="default">{t("look.default")}</option>
-								{choicesOf(key).map((choice) => (
-									<option key={choice.value} value={choice.value}>
-										{t(`look.${key}.${choice.value}`)}
-									</option>
-								))}
-							</select>
-						</label>
+						<Select
+							key={key}
+							className="w-full"
+							label={t(`look.${key}`)}
+							value={look[key] ?? "default"}
+							onValueChange={(choice) => choice && change(setLook)({ ...look, [key]: choice })}
+							items={[
+								{ value: "default", label: t("look.default") },
+								...choicesOf(key).map((choice) => ({ value: choice.value, label: t(`look.${key}.${choice.value}`) })),
+							]}
+						/>
 					))}
 				</div>
 			</section>
@@ -655,14 +651,12 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 				<section className="gwa-panel">
 					<h2>{t("albums.show-in")}</h2>
 					{albums.map((album, index) => (
-						<label key={`${album.collection}:${album.id}:${album.at}`} className="gwa-row">
-							<input
-								type="checkbox"
-								checked={inAlbums[index] ?? false}
-								onChange={(event) => change(setInAlbums)(albums.map((_, each) => (each === index ? event.target.checked : (inAlbums[each] ?? false))))}
-							/>
-							{album.title}
-						</label>
+						<Checkbox
+							key={`${album.collection}:${album.id}:${album.at}`}
+							label={album.title}
+							checked={inAlbums[index] ?? false}
+							onCheckedChange={(checked) => change(setInAlbums)(albums.map((_, each) => (each === index ? checked : (inAlbums[each] ?? false))))}
+						/>
 					))}
 				</section>
 			)}
