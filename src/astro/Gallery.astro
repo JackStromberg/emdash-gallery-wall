@@ -3,7 +3,7 @@
 import { getPluginSettings } from "emdash";
 import { Image } from "emdash/ui";
 
-import { columnSteps, galleryImages, middleRatio, pageOf, PLUGIN_ID, ratioOf, siteLook } from "../options.js";
+import { columnSteps, galleryImages, middleRatio, pageOf, PLUGIN_ID, ratioOf, siteLook, slideshowOf } from "../options.js";
 import type { GalleryImage, Look } from "../options.js";
 import { mediaValue, originalUrl } from "./media.js";
 import "../styles/gallery-wall.css";
@@ -49,6 +49,7 @@ const anchor = (image: GalleryImage, index: number) => `gw-${clean(image._key) |
 	data-gap={look.gap}
 	data-captions={look.captions}
 	data-viewer={look.viewer}
+	data-slideshow={slideshowOf(settings)}
 	data-gallery={param}
 	data-total={images.length}
 	data-start={page.start}

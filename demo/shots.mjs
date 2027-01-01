@@ -53,6 +53,8 @@ export const SHOTS = [
 	await wait(1000);
 	document.querySelectorAll(".gallery-wall__link")[8].click();
 	await find(".gallery-wall-viewer[open]");
+	// Visitors who use a mouse don't see the keyboard's focus ring
+	document.activeElement.blur();
 	await wait(1000);`,
 		),
 	},

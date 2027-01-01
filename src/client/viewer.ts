@@ -17,6 +17,13 @@ let active = false;
 let addedHistory = false;
 /** Goes up with each picture shown, so a slow download can't replace a newer one. */
 let turn = 0;
+let playing = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Fills the ring on the pause button while the timer runs. */
+let countdown: Animation | undefined;
+let awake: WakeLockSentinel | undefined;
+/** The last picture, on its way out. */
+let fading: HTMLImageElement | undefined;
 
 const part = <T extends Element>(name: string) => dialog!.querySelector<T>(`.gallery-wall-viewer__${name}`)!;
 
@@ -85,12 +92,15 @@ function loadMore(gallery: HTMLElement): Promise<boolean> {
 
 const fullUrl = (picture: Picture) => picture.link.href || picture.thumb.currentSrc || picture.thumb.src;
 
-function show(index: number) {
+function show(index: number, fade = false) {
 	position = index;
 	const picture = pictures[position]!;
 	const image = part<HTMLImageElement>("stage").querySelector("img")!;
 	const stage = part<HTMLElement>("stage");
 	const mine = ++turn;
+	stopTimer();
+	fading?.remove();
+	if (fade && !lessMotion()) fadeOut(image);
 
 	// Show the small picture at once, then swap in the original when it has arrived
 	const { thumb } = picture;
@@ -116,7 +126,9 @@ function show(index: number) {
 		// The small picture stays when the original can't be loaded
 		.catch(() => {})
 		.finally(() => {
-			if (mine === turn) delete stage.dataset.loading;
+			if (mine !== turn) return;
+			delete stage.dataset.loading;
+			wait();
 		});
 
 	part("caption").textContent = picture.caption;
@@ -138,7 +150,64 @@ function refresh() {
 	if (active) pictures = picturesOf(shownGallery);
 }
 
-async function move(step: number) {
+/** Leave a copy of the picture on top of the next one, and fade it out. */
+function fadeOut(image: HTMLImageElement) {
+	const copy = image.cloneNode() as HTMLImageElement;
+	fading = copy;
+	copy.alt = "";
+	image.after(copy);
+	copy.animate({ opacity: [1, 0] }, { duration: 600, fill: "forwards" });
+	setTimeout(() => copy.remove(), 600);
+}
+
+const seconds = () => Number(shownGallery.dataset.slideshow) || 0;
+const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function stopTimer() {
+	clearTimeout(timer);
+	countdown?.cancel();
+}
+
+/** Move on once the picture has been shown for long enough. */
+function wait() {
+	stopTimer();
+	if (!playing) return;
+	if (!lessMotion()) countdown = part<SVGElement>("ring").animate({ strokeDashoffset: [1, 0] }, seconds() * 1000);
+	timer = setTimeout(async () => {
+		const mine = turn;
+		await move(1, true);
+		// The last picture, when the gallery was opened partway through
+		if (playing && mine === turn) play(false);
+	}, seconds() * 1000);
+}
+
+function play(on: boolean) {
+	if (on === playing) return;
+	playing = on;
+	const button = part<HTMLElement>("play");
+	button.innerHTML = on ? icon(PAUSE) + RING : icon(PLAY);
+	button.title = on ? "Pause slideshow" : "Play slideshow";
+	button.setAttribute("aria-label", button.title);
+	// Reading out every picture would drown out everything else
+	part("count").setAttribute("aria-live", on ? "off" : "polite");
+	// The picture that's loading starts the wait when it arrives
+	if (!on || part<HTMLElement>("stage").dataset.loading === undefined) wait();
+	void keepAwake();
+}
+
+/** Phones would otherwise turn off the screen in the middle of a slideshow. */
+async function keepAwake() {
+	const old = awake;
+	awake = undefined;
+	void old?.release().catch(() => {});
+	if (!playing) return;
+	// Not every browser has this, and it can say no
+	const lock = await navigator.wakeLock?.request("screen").catch(() => undefined);
+	if (playing && !awake) awake = lock;
+	else void lock?.release().catch(() => {});
+}
+
+async function move(step: number, auto = false) {
 	if (pictures.length < 2) return;
 	const mine = turn;
 	const wholeGallery = !before(shownGallery) && !nextPage(shownGallery);
@@ -146,7 +215,7 @@ async function move(step: number) {
 	if (index >= pictures.length && nextPage(shownGallery)) {
 		await loadMore(shownGallery);
 		// Closed, or already on another picture
-		if (!active || mine !== turn) return;
+		if (!active || mine !== turn || (auto && !playing)) return;
 		refresh();
 		if (index >= pictures.length) return;
 	}
@@ -154,7 +223,7 @@ async function move(step: number) {
 		if (!wholeGallery) return;
 		index = (index + pictures.length) % pictures.length;
 	}
-	show(index);
+	show(index, auto);
 	name();
 }
 
@@ -176,6 +245,10 @@ function open(gallery: HTMLElement, index: number, fromAddress = false) {
 	if (!pictures.length) return;
 	show(index);
 	if (!dialog.open) dialog.showModal();
+	const button = part<HTMLElement>("play");
+	button.hidden = !seconds() || Math.max(pictures.length, total(gallery)) < 2;
+	// So the space bar starts the slideshow
+	if (!button.hidden) button.focus();
 	active = true;
 	document.documentElement.style.overflow = "hidden";
 	addedHistory = !fromAddress;
@@ -187,6 +260,8 @@ function open(gallery: HTMLElement, index: number, fromAddress = false) {
 function close() {
 	if (!active) return;
 	active = false;
+	play(false);
+	fading?.remove();
 	dialog!.close();
 	turn++;
 	document.documentElement.style.overflow = "";
@@ -200,6 +275,10 @@ function close() {
 	picture?.link.scrollIntoView({ block: "nearest" });
 }
 
+const PLAY = "M8 5l11 7-11 7z";
+const PAUSE = "M9 5v14M15 5v14";
+const RING = `<svg class="gallery-wall-viewer__ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" pathLength="1"/></svg>`;
+
 function build(): HTMLDialogElement {
 	const element = document.createElement("dialog");
 	element.className = "gallery-wall-viewer";
@@ -207,6 +286,7 @@ function build(): HTMLDialogElement {
 	element.innerHTML = `
 		<div class="gallery-wall-viewer__bar">
 			<span class="gallery-wall-viewer__count" aria-live="polite"></span>
+			<button type="button" class="gallery-wall-viewer__play" aria-label="Play slideshow" title="Play slideshow">${icon(PLAY)}</button>
 			<a class="gallery-wall-viewer__original" target="_blank" rel="noopener" aria-label="Open the original file" title="Open the original file">${icon("M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5")}</a>
 			<button type="button" data-close autofocus aria-label="Close" title="Close">${icon("M6 6l12 12M18 6L6 18")}</button>
 		</div>
@@ -219,12 +299,22 @@ function build(): HTMLDialogElement {
 
 	element.addEventListener("click", (event) => {
 		const target = event.target as Element;
+		if (target.closest(".gallery-wall-viewer__play")) return play(!playing);
+		// Anything else means the visitor has taken over
+		play(false);
 		const step = target.closest<HTMLElement>("[data-step]")?.dataset.step;
 		if (step) void move(Number(step));
 		else if (target.closest("[data-close]") || target.matches(".gallery-wall-viewer__stage")) close();
 	});
 	element.addEventListener("keydown", (event) => {
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		const onControl = (event.target as Element).closest("button, a");
+		if (event.key === " " && !onControl && !part<HTMLElement>("play").hidden) {
+			event.preventDefault();
+			if (!event.repeat) play(!playing);
+			return;
+		}
+		if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) play(false);
 		const forward = element.matches(":dir(rtl)") ? "ArrowLeft" : "ArrowRight";
 		if (event.key === "ArrowLeft" || event.key === "ArrowRight") void move(event.key === forward ? 1 : -1);
 		else if (event.key === "Home") jump(0);
@@ -234,6 +324,9 @@ function build(): HTMLDialogElement {
 	});
 	element.addEventListener("close", () => {
 		if (!element.open) close();
+	});
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) play(false);
 	});
 
 	// Swipe. Pinching and a zoomed-in screen are left to the browser.
@@ -251,6 +344,7 @@ function build(): HTMLDialogElement {
 		const y = touch.clientY - start.y;
 		start = undefined;
 		if (Math.abs(x) < 50 || Math.abs(x) < Math.abs(y) * 1.5) return;
+		play(false);
 		void move((x < 0 ? 1 : -1) * (element.matches(":dir(rtl)") ? -1 : 1));
 	});
 	return element;

@@ -287,8 +287,8 @@
 	background: rgb(80 80 80 / 0.95);
 }
 .gallery-wall-viewer :is(button, a):focus-visible {
-	outline: 3px solid #fff;
-	outline-offset: 2px;
+	outline: 2px solid #fff;
+	outline-offset: 0;
 }
 .gallery-wall-viewer svg {
 	width: 1.375rem;
@@ -298,6 +298,20 @@
 	stroke-width: 2;
 	stroke-linecap: round;
 	stroke-linejoin: round;
+}
+.gallery-wall-viewer__play {
+	position: relative;
+}
+/* Empty until the slideshow's timer fills it */
+.gallery-wall-viewer .gallery-wall-viewer__ring {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	stroke-linecap: butt;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	transform: rotate(-90deg);
 }
 .gallery-wall-viewer__stage {
 	position: relative;
@@ -320,6 +334,9 @@
 }
 .gallery-wall-viewer__stage[data-loading] > img {
 	opacity: 0.5;
+}
+.gallery-wall-viewer [hidden] {
+	display: none;
 }
 .gallery-wall-viewer .gallery-wall-viewer__step {
 	position: absolute;

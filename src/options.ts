@@ -93,6 +93,15 @@ export function pageOf(total: number, perPage: unknown, page: unknown) {
 	return { current, pages, start, end: size ? Math.min(start + size, total) : total };
 }
 
+export const DEFAULT_SECONDS = 5;
+
+/** How long a slideshow shows each picture, or undefined when the site doesn't offer one. */
+export function slideshowOf(settings: { slideshow?: unknown; slideshowSeconds?: unknown }): number | undefined {
+	const { slideshow, slideshowSeconds: seconds } = settings;
+	if (slideshow === false) return undefined;
+	return typeof seconds === "number" && seconds >= 1 ? Math.min(seconds, 60) : DEFAULT_SECONDS;
+}
+
 /** Fill in a collection's URL pattern, such as `/{slug}` or `/{year}/{month}/{slug}`. */
 export function entryPath(
 	pattern: string | null | undefined,
