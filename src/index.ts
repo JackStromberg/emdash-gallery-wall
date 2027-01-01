@@ -101,6 +101,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 		routes: {
 			// Fills the list of galleries in the Album and Existing gallery blocks
 			galleries: {
+				methods: ["POST"],
 				permission: "plugins:read",
 				handler: async (ctx) => {
 					const pages = new Map<string, string>();
@@ -115,6 +116,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 			},
 			// Everything the Galleries screen lists
 			overview: {
+				methods: ["POST"],
 				permission: "plugins:read",
 				handler: async (ctx) => {
 					const galleries = [];
@@ -159,6 +161,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 			},
 			// Saves the order of the Galleries screen
 			order: {
+				methods: ["POST"],
 				permission: "content:edit_any",
 				input: orderInput,
 				handler: async (ctx) => {
