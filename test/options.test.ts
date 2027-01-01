@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook } from "../src/options.ts";
+import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook, sitePath } from "../src/options.ts";
 
 test("unknown and default choices are dropped", () => {
 	assert.deepEqual(knownLook({ layout: "masonry", gap: "default", captions: 4, shape: "toString", other: "x" }), { layout: "masonry" });
@@ -34,6 +34,30 @@ test("page addresses", () => {
 	assert.equal(entryPath(null, "pages", entry), "/pages/windows%2095");
 	assert.equal(entryPath("/{year}/{month}/{day}/{id}", "posts", entry), "/2026/02/03/01X");
 	assert.equal(entryPath("/{year}/{slug}", "posts", { ...entry, date: null }), undefined);
+});
+
+test("links have the language's prefix", () => {
+	const locales = ["en", "fr", { codes: ["pt-BR", "pt"], path: "br" }];
+	const i18n = { defaultLocale: "en", locales };
+	assert.equal(sitePath("/trip", "fr", {}), "/trip");
+	assert.equal(sitePath("/trip", undefined, { i18n }), "/trip");
+	assert.equal(sitePath("/trip", "en", { i18n }), "/trip");
+	assert.equal(sitePath("/trip", "fr", { i18n }), "/fr/trip");
+	assert.equal(sitePath("/trip", "pt-BR", { i18n }), "/br/trip");
+	assert.equal(sitePath("/trip", "br", { i18n }), "/br/trip");
+	assert.equal(sitePath("/trip", "de", { i18n }), undefined);
+	assert.equal(sitePath("/trip", "en", { i18n: { ...i18n, routing: { prefixDefaultLocale: true } } }), "/en/trip");
+	assert.equal(sitePath("/trip", "pt", { i18n: { defaultLocale: "pt-BR", locales } }), "/trip");
+});
+
+test("links follow the site's base and trailing slash settings", () => {
+	assert.equal(sitePath("/trip", "en", { base: "/" }), "/trip");
+	assert.equal(sitePath("/trip", "en", { base: "/blog" }), "/blog/trip");
+	assert.equal(sitePath("/trip", "en", { base: "/blog/", trailingSlash: "always" }), "/blog/trip/");
+	assert.equal(sitePath("/trip/", "en", { trailingSlash: "always" }), "/trip/");
+	assert.equal(sitePath("/trip/", "en", { trailingSlash: "never" }), "/trip");
+	assert.equal(sitePath("/trip/", "en", { trailingSlash: "ignore" }), "/trip/");
+	assert.equal(sitePath("/", "en", { trailingSlash: "never" }), "/");
 });
 
 test("gallery pictures are found, and damaged ones skipped", () => {
