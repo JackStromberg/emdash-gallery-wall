@@ -177,6 +177,22 @@ async function openBrowser() {
 	);
 }
 
+/** Open a shot's page and get it ready. */
+async function prepare(page, shot) {
+	for (let tries = 1; ; tries++) {
+		try {
+			await page.goto(urlOf(shot, port), { waitUntil: "domcontentloaded", timeout: 60_000 });
+			// Signing in shows a page of its own first
+			if (shot.admin) await page.waitForURL((url) => url.pathname === "/_emdash/admin/plugins/gallery-wall/", { waitUntil: "domcontentloaded", timeout: 60_000 });
+			return await page.evaluate(shot.prepare);
+		} catch (error) {
+			// The development server reloads the admin while it's preparing it for the first time
+			if (tries === 5 || !/context was destroyed|interrupted by another navigation|ERR_ABORTED/.test(error.message)) throw error;
+			await wait(2000);
+		}
+	}
+}
+
 async function shoot() {
 	if (!(await answers(20_000))) throw new Error("The demo site isn't running. Run setup first.");
 	const browser = await openBrowser();
@@ -187,8 +203,7 @@ async function shoot() {
 		// One at a time, because the development server resizes every picture when it's asked for
 		for (const shot of SHOTS) {
 			const page = await context.newPage();
-			await page.goto(urlOf(shot, port), { waitUntil: "domcontentloaded", timeout: 60_000 });
-			await page.evaluate(shot.prepare);
+			await prepare(page, shot);
 			await page.screenshot({ path: path.join(raw, `${shot.name}.png`) });
 			await page.close();
 			say(`  ${shot.name}`);
