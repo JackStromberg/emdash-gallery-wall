@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook, sitePath } from "../src/options.ts";
+import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook, sitePath, withMedia } from "../src/options.ts";
 
 test("unknown and default choices are dropped", () => {
 	assert.deepEqual(knownLook({ layout: "masonry", gap: "default", captions: 4, shape: "toString", other: "x" }), { layout: "masonry" });
@@ -64,6 +64,18 @@ test("gallery pictures are found, and damaged ones skipped", () => {
 	const image = { asset: { _ref: "a" } };
 	assert.deepEqual(galleryImages([{ _type: "block" }, { _type: "gallery", images: [image, null, {}] }, null]), [image]);
 	assert.deepEqual(galleryImages("text"), []);
+});
+
+test("pictures that keep their details with their media", () => {
+	const asset = { provider: "local", id: "01M", alt: "A hill", width: 4, height: 3, meta: { storageKey: "a b.jpg" } };
+	assert.deepEqual(withMedia({ _key: "k", asset }), {
+		_key: "k", asset: { ...asset, url: "/_emdash/api/media/file/a%20b.jpg" }, alt: "A hill", width: 4, height: 3,
+	});
+	// What's set on the picture itself wins
+	const own = withMedia({ asset: { ...asset, url: "/b.jpg" }, alt: "Mine", width: 8, height: 6 });
+	assert.deepEqual([own.asset?.url, own.alt, own.width, own.height], ["/b.jpg", "Mine", 8, 6]);
+	// Another provider's key isn't a file on this site
+	assert.equal(withMedia({ asset: { ...asset, provider: "cloudflare-images" } }).asset?.url, undefined);
 });
 
 test("gallery pages", () => {
