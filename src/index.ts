@@ -33,7 +33,7 @@ export interface GalleryWallOptions {
 	albumCollections?: string[];
 }
 
-const ORDER_KEY = "gallery-order";
+const ORDER_KEY = "state:gallery-order";
 const orderInput = z.object({ order: z.array(z.string().max(299)).max(10_000) });
 const PAGES = [{ path: "/", label: "Galleries", icon: "image" }];
 const addressInput = z.object({ collection: z.string().min(1), id: z.string().min(1) });
