@@ -5,7 +5,7 @@
  * "Gallery style" (the look of the gallery right after it), "Album" (covers that link to gallery pages) and
  * "Existing gallery" (a gallery page's pictures, inside any page or post).
  */
-import { definePlugin } from "emdash";
+import { definePlugin, definePluginRoute } from "emdash";
 import type { ContentAccess, ContentItem, PluginDescriptor } from "emdash";
 import { z } from "astro/zod";
 
@@ -37,6 +37,9 @@ const ORDER_KEY = "gallery-order";
 const orderInput = z.object({ order: z.array(z.string().max(299)).max(10_000) });
 const PAGES = [{ path: "/", label: "Galleries", icon: "image" }];
 const addressInput = z.object({ collection: z.string().min(1), id: z.string().min(1) });
+/** Without a limit, EmDash accepts up to 100 MB. The longest order that's allowed fits in 4 MB. */
+const ORDER_BYTES = 4 * 1024 * 1024;
+const ADDRESS_BYTES = 16 * 1024;
 
 /** EmDash needs this in two places: one bundles the screen, the other says the plugin has its own. */
 const ADMIN_ENTRY = "emdash-gallery-wall/admin";
@@ -158,9 +161,10 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 				},
 			},
 			// Where visitors find a gallery's page. Null when it isn't published.
-			address: {
+			address: definePluginRoute({
 				methods: ["POST"],
 				permission: "plugins:read",
+				request: { body: "json", maxBytes: ADDRESS_BYTES },
 				input: addressInput,
 				handler: async (ctx) => {
 					const { collection, id } = ctx.input as z.infer<typeof addressInput>;
@@ -168,18 +172,19 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 					// Only the path, so the link stays on the site the admin is open on
 					return { path: url && new URL(url).pathname };
 				},
-			},
+			}),
 			// Saves the order of the Galleries screen
-			order: {
+			order: definePluginRoute({
 				methods: ["POST"],
 				permission: "content:edit_any",
+				request: { body: "json", maxBytes: ORDER_BYTES },
 				input: orderInput,
 				handler: async (ctx) => {
 					const { order } = ctx.input as z.infer<typeof orderInput>;
 					await ctx.kv.set(ORDER_KEY, order);
 					return { saved: order.length };
 				},
-			},
+			}),
 		},
 		admin: {
 			entry: ADMIN_ENTRY,
