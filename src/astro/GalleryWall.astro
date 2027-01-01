@@ -1,0 +1,10 @@
+---
+/** For themes: shows pictures from any field with the plugin's layouts and viewer. */
+import { galleryFrom } from "../wall.js";
+import type { GalleryWallProps } from "../wall.js";
+import Gallery from "./Gallery.astro";
+
+type Props = GalleryWallProps;
+---
+
+<Gallery {...galleryFrom(Astro.props)} />

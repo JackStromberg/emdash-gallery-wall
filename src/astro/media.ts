@@ -10,6 +10,8 @@ export function mediaValue(image: GalleryImage) {
 		provider: asset.provider ?? "local",
 		id: asset._ref ?? asset.id ?? "",
 		...(src ? { src } : {}),
+		// Some outside providers need this to find the picture
+		...(asset.meta ? { meta: asset.meta } : {}),
 		alt: alt ?? "",
 		width,
 		height,

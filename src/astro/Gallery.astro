@@ -4,7 +4,7 @@ import { getPluginSettings } from "emdash";
 import { Image } from "emdash/ui";
 
 import { columnSteps, galleryImages, middleRatio, pageOf, PLUGIN_ID, ratioOf, siteLook } from "../options.js";
-import type { GalleryImage } from "../options.js";
+import type { GalleryImage, Look } from "../options.js";
 import { mediaValue, originalUrl } from "./media.js";
 import "../styles/gallery-wall.css";
 
@@ -12,14 +12,17 @@ interface Props {
 	node: { _type: "gallery"; _key?: string; images?: GalleryImage[]; columns?: number };
 	/** Show every picture, without pages. */
 	whole?: boolean;
+	/** Used instead of the site's settings. */
+	look?: Partial<Look>;
+	perPage?: number;
 }
 
-const { node, whole = Astro.isPrerendered } = Astro.props;
+const { node, whole = Astro.isPrerendered, look: ownLook, perPage } = Astro.props;
 const images = galleryImages([node]);
 if (!images.length) return;
 
 const settings = await getPluginSettings(PLUGIN_ID);
-const look = siteLook(settings);
+const look = { ...siteLook(settings), ...ownLook };
 const columns = columnSteps(node.columns);
 const ratios = images.map(ratioOf);
 const middle = middleRatio(ratios);
@@ -28,7 +31,7 @@ const clean = (key?: string) => (key ?? "").replace(/[^\w-]/g, "");
 
 // Each gallery on a page has its own page number in the address. Pages built ahead of time can't read it, so they show everything.
 const param = `gallery-${clean(node._key) || "page"}`;
-const page = pageOf(images.length, whole ? 0 : settings.perPage, whole ? 1 : Astro.url.searchParams.get(param));
+const page = pageOf(images.length, whole ? 0 : (perPage ?? settings.perPage), whole ? 1 : Astro.url.searchParams.get(param));
 const shown = images.slice(page.start, page.end);
 const pageLink = (number: number) => {
 	const query = new URLSearchParams(Astro.url.searchParams);
