@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- Links to galleries work on sites with more than one language. Album covers, "See all" links and the View button now include the language, along with the site's base path and trailing slash setting.
+- The plugin's own addresses only accept POST requests.
+- A gallery order that isn't valid gets a clear error instead of a server error.
+
 ## 0.4.0
 
 - New Existing gallery block: show a gallery inside any page or post, as all its pictures, a preview, or only its cover.
