@@ -32,7 +32,6 @@ interface GalleryRow {
 	status: string;
 	count: number;
 	cover?: GalleryImage;
-	path?: string;
 	/** The page holds nothing but this gallery. */
 	alone: boolean;
 }
@@ -75,6 +74,12 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 	}
 	return parseApiResponse<T>(response);
 }
+/** Where visitors find the page. Without it there's only no View link, so a failure isn't worth a message. */
+const addressOf = (row: { collection: string; id: string }) =>
+	call<{ path: string | null }>(`plugins/${PLUGIN_ID}/address`, "POST", { collection: row.collection, id: row.id }).then(
+		({ path }) => path ?? undefined,
+		() => undefined,
+	);
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Try again.");
 const entryPathOf = (row: { collection: string; id: string }) =>
 	`content/${encodeURIComponent(row.collection)}/${encodeURIComponent(row.id)}`;
@@ -285,7 +290,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 	const [busy, setBusy] = React.useState("");
 	const [error, setError] = React.useState("");
 	const [notice, setNotice] = React.useState("");
-	const [path, setPath] = React.useState(row?.path);
+	const [path, setPath] = React.useState<string>();
 
 	const collection = row?.collection ?? overview.home.collection;
 	const field = row?.field ?? overview.home.field;
@@ -306,6 +311,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			return;
 		}
 		let current = true;
+		void addressOf(row).then((path) => current && setPath(path));
 		call<{ item: Entry; _rev?: string }>(entryPathOf(row))
 			.then(({ item, _rev }) => {
 				if (!current) return;
@@ -432,10 +438,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 
 			setDirty(false);
 			const live = saved.item.status === "published";
-			if (live) {
-				const fresh = await call<Overview>(`plugins/${PLUGIN_ID}/overview`, "POST", {});
-				setPath(fresh.galleries.find((other) => other.collection === collection && other.id === here.id)?.path);
-			}
+			if (live) setPath(await addressOf(here));
 			setNotice(
 				(publish ? "Published." : live ? "Saved as a draft. Visitors still see the published version." : "Saved as a draft.") +
 					(waiting.length ? ` ${publishYourself(waiting)}` : ""),

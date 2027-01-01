@@ -5,7 +5,7 @@
  * "Gallery style" (the look of the gallery right after it), "Album" (covers that link to gallery pages) and
  * "Existing gallery" (a gallery page's pictures, inside any page or post).
  */
-import { definePlugin, getCollectionInfo } from "emdash";
+import { definePlugin } from "emdash";
 import type { ContentAccess, ContentItem, PluginDescriptor } from "emdash";
 import { z } from "astro/zod";
 
@@ -18,7 +18,6 @@ import {
 	DEFAULT_PER_PAGE,
 	DEFAULT_PREVIEW,
 	detailsIn,
-	entryPath,
 	galleryImages,
 	LOOK,
 	pageDetails,
@@ -37,6 +36,7 @@ export interface GalleryWallOptions {
 const ORDER_KEY = "gallery-order";
 const orderInput = z.object({ order: z.array(z.string().max(299)).max(10_000) });
 const PAGES = [{ path: "/", label: "Galleries", icon: "image" }];
+const addressInput = z.object({ collection: z.string().min(1), id: z.string().min(1) });
 
 export function galleryWall(options: GalleryWallOptions = {}): PluginDescriptor<GalleryWallOptions> {
 	return {
@@ -121,14 +121,12 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 				handler: async (ctx) => {
 					const galleries = [];
 					const albums = [];
-					const patterns = new Map<string, string | null | undefined>();
 					for await (const { collection, entry, field, content } of fieldsOf(ctx, collections)) {
 						const several = content.filter((block) => block?._type === "gallery").length > 1;
 						let number = 0;
 						for (const [at, block] of content.entries()) {
 							const place = { collection, id: entry.id, field, at, blockKey: block?._key as string | undefined };
 							if (block?._type === "gallery") {
-								if (!patterns.has(collection)) patterns.set(collection, (await getCollectionInfo(collection))?.urlPattern);
 								const images = galleryImages([block]);
 								number++;
 								galleries.push({
@@ -138,9 +136,6 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 									status: entry.status,
 									count: images.length,
 									cover: coverOf(images, detailsIn(content[at - 1]).cover),
-									path: entry.slug
-										? entryPath(patterns.get(collection), collection, { id: entry.id, slug: entry.slug, date: entry.publishedAt })
-										: undefined,
 									updatedAt: entry.updatedAt,
 									alone: content.every((other) => other === block || other?._type === "gallery-wall-style"),
 								});
@@ -157,6 +152,18 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 						? inOrder(galleries, order, (row) => row._key)
 						: inOrder(galleries, albums[0]?.pages ?? [], (row) => `${row.collection}:${row.id}`);
 					return { home: { collection: collections[0], field: "content" }, galleries: sorted, albums };
+				},
+			},
+			// Where visitors find a gallery's page. Null when it isn't published.
+			address: {
+				methods: ["POST"],
+				permission: "plugins:read",
+				input: addressInput,
+				handler: async (ctx) => {
+					const { collection, id } = ctx.input as z.infer<typeof addressInput>;
+					const url = await ctx.content!.getPublicUrl!(collection, id);
+					// Only the path, so the link stays on the site the admin is open on
+					return { path: url && new URL(url).pathname };
 				},
 			},
 			// Saves the order of the Galleries screen
