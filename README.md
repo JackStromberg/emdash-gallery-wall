@@ -11,6 +11,7 @@ Gallery Wall improves the Gallery block you already have. Existing galleries pic
 - **Full-size viewer:** arrow keys, swipe, captions, and a link to each picture. The Back button closes it.
 - **Albums:** covers that link to your gallery pages, with a picture count
 - **Galleries in posts:** show the same gallery in any page or post, without copying it
+- **For themes:** a component that shows pictures from any field, such as a product's photos
 - **Share images:** a shared link to a gallery shows its cover
 - **Big galleries:** pictures load a page at a time
 - **Light:** the layouts are plain CSS. Without JavaScript, pictures link to their files and big galleries use ordinary page links.
@@ -80,6 +81,44 @@ Removing a picture from a gallery leaves it in the media library.
 **Existing gallery:** show a gallery from the Galleries screen inside any page or post. Choose all its pictures, a preview with a link to the rest, or only its cover. It isn't a copy, so later changes show up everywhere. Galleries that aren't published are left out.
 
 ![A blog post with a preview of nine pictures and a link to see all 18](docs/post.webp)
+
+### In a theme
+
+Use the `GalleryWall` component to show pictures from a field, such as the photos of a product or a property.
+
+1. Add a Repeater field to your collection, with an Image field inside it. Add a text field called `caption` too if you want captions. In this example, the Repeater field is called `photos`.
+2. Show it in the collection's page:
+
+```astro
+---
+import { getEmDashEntry } from "emdash";
+import { GalleryWall } from "emdash-gallery-wall/astro";
+
+const { entry: product } = await getEmDashEntry("products", Astro.params.slug!);
+if (!product) return Astro.rewrite("/404");
+---
+
+<h1>{product.data.title}</h1>
+<GalleryWall images={product.data.photos} layout="grid" columns={4} />
+```
+
+Only `images` is required. It also takes a list of image fields, such as `[product.data.front, product.data.back]`. Rows without a picture are left out, and nothing is shown when there are no pictures.
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `images` | A Repeater field, or a list of images | |
+| `id` | A short name. Set it when a page has more than one `GalleryWall`. | `wall` |
+| `columns` | 1 to 12 | 3 |
+| `layout` | `justified`, `masonry`, `grid`, `fit` | Your settings |
+| `shape` (`grid` and `fit`) | `square`, `4-3`, `3-2`, `16-9`, `3-4` | Your settings |
+| `gap` | `none`, `small`, `medium`, `large` | Your settings |
+| `captions` | `below`, `overlay`, `hidden` | Your settings |
+| `viewer` | `true`, `false` | Your settings |
+| `perPage` | Pictures to show at a time. 0 shows them all. | Your settings |
+
+"Your settings" are the ones under [Settings](#settings).
+
+A theme that uses `GalleryWall` needs the plugin, so take the component out before you remove the plugin.
 
 ### Share images
 
