@@ -38,6 +38,9 @@ const orderInput = z.object({ order: z.array(z.string().max(299)).max(10_000) })
 const PAGES = [{ path: "/", label: "Galleries", icon: "image" }];
 const addressInput = z.object({ collection: z.string().min(1), id: z.string().min(1) });
 
+/** EmDash needs this in two places: one bundles the screen, the other says the plugin has its own. */
+const ADMIN_ENTRY = "emdash-gallery-wall/admin";
+
 export function galleryWall(options: GalleryWallOptions = {}): PluginDescriptor<GalleryWallOptions> {
 	return {
 		id: PLUGIN_ID,
@@ -45,7 +48,7 @@ export function galleryWall(options: GalleryWallOptions = {}): PluginDescriptor<
 		format: "native",
 		entrypoint: "emdash-gallery-wall",
 		componentsEntry: "emdash-gallery-wall/astro",
-		adminEntry: "emdash-gallery-wall/admin",
+		adminEntry: ADMIN_ENTRY,
 		adminPages: PAGES,
 		options,
 		capabilities: ["content:read"],
@@ -179,6 +182,7 @@ export function createPlugin(options: GalleryWallOptions = {}) {
 			},
 		},
 		admin: {
+			entry: ADMIN_ENTRY,
 			pages: PAGES,
 			settingsSchema: {
 				...Object.fromEntries(
