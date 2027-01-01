@@ -19,6 +19,8 @@ let addedHistory = false;
 let turn = 0;
 let playing = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Fills the ring on the pause button while the timer runs. */
+let countdown: Animation | undefined;
 let awake: WakeLockSentinel | undefined;
 /** The last picture, on its way out. */
 let fading: HTMLImageElement | undefined;
@@ -96,9 +98,9 @@ function show(index: number, fade = false) {
 	const image = part<HTMLImageElement>("stage").querySelector("img")!;
 	const stage = part<HTMLElement>("stage");
 	const mine = ++turn;
-	clearTimeout(timer);
+	stopTimer();
 	fading?.remove();
-	if (fade && !matchMedia("(prefers-reduced-motion: reduce)").matches) fadeOut(image);
+	if (fade && !lessMotion()) fadeOut(image);
 
 	// Show the small picture at once, then swap in the original when it has arrived
 	const { thumb } = picture;
@@ -159,11 +161,18 @@ function fadeOut(image: HTMLImageElement) {
 }
 
 const seconds = () => Number(shownGallery.dataset.slideshow) || 0;
+const lessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function stopTimer() {
+	clearTimeout(timer);
+	countdown?.cancel();
+}
 
 /** Move on once the picture has been shown for long enough. */
 function wait() {
-	clearTimeout(timer);
+	stopTimer();
 	if (!playing) return;
+	if (!lessMotion()) countdown = part<SVGElement>("ring").animate({ strokeDashoffset: [1, 0] }, seconds() * 1000);
 	timer = setTimeout(async () => {
 		const mine = turn;
 		await move(1, true);
@@ -176,7 +185,7 @@ function play(on: boolean) {
 	if (on === playing) return;
 	playing = on;
 	const button = part<HTMLElement>("play");
-	button.innerHTML = icon(on ? PAUSE : PLAY);
+	button.innerHTML = on ? icon(PAUSE) + RING : icon(PLAY);
 	button.title = on ? "Pause slideshow" : "Play slideshow";
 	button.setAttribute("aria-label", button.title);
 	// Reading out every picture would drown out everything else
@@ -268,6 +277,7 @@ function close() {
 
 const PLAY = "M8 5l11 7-11 7z";
 const PAUSE = "M9 5v14M15 5v14";
+const RING = `<svg class="gallery-wall-viewer__ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" pathLength="1"/></svg>`;
 
 function build(): HTMLDialogElement {
 	const element = document.createElement("dialog");

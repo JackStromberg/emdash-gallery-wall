@@ -9,7 +9,7 @@ Gallery Wall improves the Gallery block you already have. Existing galleries pic
 - **Galleries screen:** upload many pictures at once, drag to reorder, add captions, and publish
 - **Four layouts:** justified rows, masonry, equal tiles, and equal tiles that show the whole picture
 - **Full-size viewer:** arrow keys, swipe, captions, and a link to each picture. The Back button closes it.
-- **Slideshow:** a play and pause button in the viewer. It never starts on its own, and the fade is left out for visitors who prefer reduced motion.
+- **Slideshow:** a play and pause button in the viewer. A ring on the button shows when the next picture is due. It never starts on its own, and the fade and ring are left out for visitors who prefer reduced motion.
 - **Albums:** covers that link to your gallery pages, with a picture count
 - **Galleries in posts:** show the same gallery in any page or post, without copying it
 - **For themes:** a component that shows pictures from any field, such as a product's photos
