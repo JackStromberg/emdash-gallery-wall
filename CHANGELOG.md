@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+**After updating:** if you arranged your galleries on the Galleries screen, arrange them once more. The order is now saved under a different name, so the old one isn't used. Albums on your site keep their order.
+
+- New slideshow in the full-size viewer, with a play and pause button and a ring that shows the time left. It never starts on its own. Two new settings hide the button or change the time for each picture, which is 5 seconds.
+- New `GalleryWall` component for themes: show pictures from any field, such as a product's photos. The README explains how.
+- The Galleries screen uses the same fields, messages and windows as the rest of the EmDash admin.
+- Closing a picture on the Galleries screen goes back to that picture, for people who use a keyboard.
+- The blocks have icons that the editor can show, instead of a plain cube.
+- The plugin's own addresses refuse requests that are larger than they need.
+
 ## 0.4.1
 
 - Links to galleries work on sites with more than one language. Album covers, "See all" links and the View button now include the language, along with the site's base path and trailing slash setting.

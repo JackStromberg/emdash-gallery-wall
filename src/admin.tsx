@@ -4,7 +4,7 @@
  * A gallery is a page with a Gallery block, so this screen saves through EmDash's own content and media
  * addresses. The signed-in user's permissions, revisions and edit locks all apply as usual.
  */
-import { Banner, Button, Checkbox, Input, InputArea, Loader, Select } from "@cloudflare/kumo";
+import { Badge, Banner, Button, Checkbox, Dialog, Input, InputArea, Loader, Select } from "@cloudflare/kumo";
 import { MediaPickerModal } from "@emdash-cms/admin";
 import { useLingui } from "@lingui/react";
 import type { PluginAdminExports } from "emdash";
@@ -248,17 +248,18 @@ function GalleriesPage() {
 							</Press>
 							{!words && shown.length > 1 && (
 								<span className="gwa-steps">
-									<button type="button" aria-label={t("galleries.earlier", { title: row.title })} disabled={index === 0} onClick={() => move(new Set([row._key]), index - 1)}>
+									<Button size="sm" shape="square" aria-label={t("galleries.earlier", { title: row.title })} disabled={index === 0} onClick={() => move(new Set([row._key]), index - 1)}>
 										←
-									</button>
-									<button
-										type="button"
+									</Button>
+									<Button
+										size="sm"
+										shape="square"
 										aria-label={t("galleries.later", { title: row.title })}
 										disabled={index === shown.length - 1}
 										onClick={() => move(new Set([row._key]), index + 2)}
 									>
 										→
-									</button>
+									</Button>
 								</span>
 							)}
 						</li>
@@ -677,7 +678,6 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 
 			{editingIndex >= 0 && (
 				<PictureDialog
-					key={editing}
 					image={images[editingIndex]!}
 					index={editingIndex}
 					total={images.length}
@@ -855,8 +855,13 @@ const Tile = React.memo(function Tile({ image, index, cover, on, drop, onCheck, 
 				<Thumb image={image} />
 				<span className={image.caption || image.alt ? undefined : "gwa-quiet"}>{name}</span>
 			</Press>
-			{cover && <span className="gwa-badge" aria-hidden="true">{t("picture.cover")}</span>}
+			{cover && (
+				<span className="gwa-cover" aria-hidden="true">
+					<Badge variant="blue">{t("picture.cover")}</Badge>
+				</span>
+			)}
 			<label>
+				{/* Kumo's checkbox makes selecting and typing much slower in a gallery with hundreds of pictures */}
 				<input
 					type="checkbox"
 					aria-label={t("picture.select", { number: index + 1 })}
@@ -881,56 +886,67 @@ interface PictureDialogProps {
 }
 
 function PictureDialog({ image, index, total, isCover, onCover, onChange, onPlace, onStep, onClose }: PictureDialogProps) {
-	const dialog = React.useRef<HTMLDialogElement>(null);
 	const [place, setPlace] = React.useState(String(index + 1));
-	React.useEffect(() => dialog.current?.showModal(), []);
 	React.useEffect(() => setPlace(String(index + 1)), [index]);
+	// Closing goes back to the picture that was open, which Previous and Next can have changed
+	const key = React.useRef(image._key);
+	key.current = image._key;
+	React.useEffect(
+		() => () => void setTimeout(() => document.querySelector<HTMLElement>(`.gwa-tile[data-key="${CSS.escape(key.current!)}"] [role=button]`)?.focus()),
+		[],
+	);
 	const applyPlace = () => {
 		const wanted = Math.round(Number(place));
 		if (wanted >= 1 && wanted !== index + 1) onPlace(Math.min(wanted, total) - 1);
 		else setPlace(String(index + 1));
 	};
 	return (
-		<dialog ref={dialog} className="gwa-dialog" aria-label={t("picture.dialog", { number: index + 1, total })} onClose={onClose}>
-			<img src={urlOf(image)} alt="" />
-			<label className="gwa-field">
-				<span>{t("picture.caption")}</span>
-				<textarea rows={2} autoFocus value={image.caption ?? ""} onChange={(event) => onChange({ caption: event.target.value || undefined })} />
-			</label>
-			<label className="gwa-field">
-				<span>{t("picture.alt")}</span>
-				<input value={image.alt ?? ""} onChange={(event) => onChange({ alt: event.target.value })} />
-			</label>
-			<div className="gwa-row">
-				<label className="gwa-row">
-					{t("picture.position")}
-					<input
-						type="number"
-						min={1}
-						max={total}
-						value={place}
-						style={{ width: "6rem" }}
-						onChange={(event) => setPlace(event.target.value)}
-						onBlur={applyPlace}
-						onKeyDown={(event) => event.key === "Enter" && applyPlace()}
-					/>
-					{t("picture.of-total", { total })}
-				</label>
-				<Button disabled={isCover} onClick={onCover}>
-					{t(isCover ? "picture.is-cover" : "picture.use-as-cover")}
-				</Button>
-				<span className="gwa-push" />
-				<Button disabled={index === 0} onClick={() => onStep(-1)}>
-					{t("picture.previous")}
-				</Button>
-				<Button disabled={index === total - 1} onClick={() => onStep(1)}>
-					{t("picture.next")}
-				</Button>
-				<Button variant="primary" onClick={onClose}>
-					{t("picture.done")}
-				</Button>
-			</div>
-		</dialog>
+		<Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+			<Dialog size="xl" className="gwa-dialog">
+				<Dialog.Title className="gwa-dialog-title">{t("picture.dialog", { number: index + 1, total })}</Dialog.Title>
+				<img src={urlOf(image)} alt="" />
+				{/* A new field for each picture, so the cursor goes back to the caption */}
+				<InputArea
+					key={image._key}
+					label={t("picture.caption")}
+					rows={2}
+					autoFocus
+					value={image.caption ?? ""}
+					onChange={(event) => onChange({ caption: event.target.value || undefined })}
+				/>
+				<Input label={t("picture.alt")} value={image.alt ?? ""} onChange={(event) => onChange({ alt: event.target.value })} />
+				<div className="gwa-row">
+					<label className="gwa-row">
+						{t("picture.position")}
+						<Input
+							type="number"
+							aria-label={t("picture.position")}
+							min={1}
+							max={total}
+							value={place}
+							style={{ width: "6rem" }}
+							onChange={(event) => setPlace(event.target.value)}
+							onBlur={applyPlace}
+							onKeyDown={(event) => event.key === "Enter" && applyPlace()}
+						/>
+						{t("picture.of-total", { total })}
+					</label>
+					<Button disabled={isCover} onClick={onCover}>
+						{t(isCover ? "picture.is-cover" : "picture.use-as-cover")}
+					</Button>
+					<span className="gwa-push" />
+					<Button disabled={index === 0} onClick={() => onStep(-1)}>
+						{t("picture.previous")}
+					</Button>
+					<Button disabled={index === total - 1} onClick={() => onStep(1)}>
+						{t("picture.next")}
+					</Button>
+					<Button variant="primary" onClick={onClose}>
+						{t("picture.done")}
+					</Button>
+				</div>
+			</Dialog>
+		</Dialog.Root>
 	);
 }
 

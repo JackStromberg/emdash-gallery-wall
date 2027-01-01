@@ -165,7 +165,7 @@ Set any of these CSS variables in your theme:
 
 - Masonry fills one column at a time, so pictures read down, then across. Use Justified when order matters.
 - Pages built ahead of time (prerendered) always show the whole gallery.
-- The viewer loads original files. Very large photos take longer to open.
+- The viewer loads original files. Very large photos take longer to open, and a slideshow downloads each one it shows.
 - The Galleries screen is in English. [Translations are welcome](CONTRIBUTING.md#translations). The blocks, settings and buttons on your site are in English only.
 
 ## Permissions
