@@ -5,6 +5,10 @@
 - Links to galleries work on sites with more than one language. Album covers, "See all" links and the View button now include the language, along with the site's base path and trailing slash setting.
 - The plugin's own addresses only accept POST requests.
 - A gallery order that isn't valid gets a clear error instead of a server error.
+- Publishing a gallery no longer puts live a draft that someone else saved at the same moment. The screen says what happened instead.
+- Pictures that EmDash stored with a storage key, such as those from a seed file, are no longer broken.
+- The Galleries screen can be translated, and follows the language chosen in the admin. English is the only language so far.
+- The plugin now asks for the exact Kumo version that EmDash 1.8.0's admin uses, 2.19.0. Update EmDash to 1.8.0 along with the plugin.
 
 ## 0.4.0
 
