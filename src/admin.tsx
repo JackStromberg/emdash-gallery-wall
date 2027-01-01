@@ -6,11 +6,13 @@
  */
 import { Button, Loader } from "@cloudflare/kumo";
 import { MediaPickerModal } from "@emdash-cms/admin";
+import { useLingui } from "@lingui/react";
 import type { PluginAdminExports } from "emdash";
 import { apiFetch, getErrorMessage, parseApiResponse } from "emdash/plugin-utils";
 import * as React from "react";
 
 import { css } from "./admin.css.js";
+import { t } from "./admin-text.js";
 import { imageFromMedia, inOrder, isOutdated, lookOf, moveItems, newKey, replaceGallery, setInAlbum, sortAlbum, sortImages, withKeys } from "./gallery-edit.js";
 import type { Block, UploadedMedia } from "./gallery-edit.js";
 import { choicesOf, coverOf, detailsIn, LOOK, PLUGIN_ID } from "./options.js";
@@ -65,13 +67,13 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 		...(form || body === undefined ? {} : { headers: { "Content-Type": "application/json" } }),
 	});
 	if (!response.ok) {
-		const message = await getErrorMessage(response.clone(), "Something went wrong. Try again.");
+		const message = await getErrorMessage(response.clone(), t("error"));
 		const { error } = await response.json().catch(() => ({}));
 		if (!isOutdated(error)) throw new Error(message);
 		throw new Error(
 			path.endsWith("/publish")
-				? "Someone changed this page at the same time, so it wasn't published. Go back to Galleries and open it again to check the latest version."
-				: "Someone changed this page after you opened it, so nothing was saved. Go back to Galleries and open it again to get the latest version.",
+				? t("error.outdated-publish")
+				: t("error.outdated"),
 		);
 	}
 	return parseApiResponse<T>(response);
@@ -82,7 +84,7 @@ const addressOf = (row: { collection: string; id: string }) =>
 		({ path }) => path ?? undefined,
 		() => undefined,
 	);
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : "Something went wrong. Try again.");
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : t("error"));
 const entryPathOf = (row: { collection: string; id: string }) =>
 	`content/${encodeURIComponent(row.collection)}/${encodeURIComponent(row.id)}`;
 const refOf = (row: { collection: string; id: string }) => `${row.collection}:${row.id}`;
@@ -101,9 +103,7 @@ async function changeAlbum(album: AlbumRow, change: (content: Block[]) => Block[
 	return true;
 }
 const publishYourself = (titles: string[]) =>
-	`Publish the album page yourself, because it has other unpublished changes: ${titles.join(", ")}.`;
-
-const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+	t("albums.publish-yourself", { albums: titles.join(", ") });
 
 const urlOf = (image: GalleryImage) =>
 	image.asset?.url ?? image.asset?.src ?? `/_emdash/api/media/file/${encodeURIComponent(image.asset?._ref ?? "")}`;
@@ -136,6 +136,8 @@ function Note({ bad, children }: { bad?: boolean; children: React.ReactNode }) {
 }
 
 function GalleriesPage() {
+	// Shows the screen again when the admin's language changes
+	useLingui();
 	const [overview, setOverview] = React.useState<Overview>();
 	const [error, setError] = React.useState("");
 	const [search, setSearch] = React.useState("");
@@ -166,7 +168,7 @@ function GalleriesPage() {
 		setProblem("");
 		saving.current = saving.current
 			.then(() => call(`plugins/${PLUGIN_ID}/order`, "POST", { order }))
-			.catch((reason) => setProblem(`The new order wasn't saved. ${messageOf(reason)}`));
+			.catch((reason) => setProblem(t("error.order", { reason: messageOf(reason) })));
 	};
 	const { drop, handlers } = useReorder(overview?.galleries ?? [], move);
 
@@ -182,7 +184,7 @@ function GalleriesPage() {
 				const published = await changeAlbum(album, (content) => sortAlbum(content, album.blockKey, album.at, pages));
 				if (!published) waiting.push(album.title);
 			}
-			setNotice(waiting.length ? publishYourself(waiting) : "The album order is updated.");
+			setNotice(waiting.length ? publishYourself(waiting) : t("albums.updated"));
 		} catch (reason) {
 			setProblem(messageOf(reason));
 		}
@@ -210,30 +212,28 @@ function GalleriesPage() {
 		body = (
 			<>
 				<div className="gwa-row">
-					<h1>Galleries</h1>
-					{overview.galleries.length > 1 && !words && <span className="gwa-quiet">Drag to reorder.</span>}
+					<h1>{t("galleries")}</h1>
+					{overview.galleries.length > 1 && !words && <span className="gwa-quiet">{t("galleries.drag")}</span>}
 					<span className="gwa-push" />
 					<Button variant="primary" onClick={() => setOpen("new")}>
-						New gallery
+						{t("galleries.new")}
 					</Button>
 				</div>
 				{overview.galleries.length > 8 && (
-					<input type="search" aria-label="Search galleries" placeholder="Search galleries" value={search} onChange={(event) => setSearch(event.target.value)} />
+					<input type="search" aria-label={t("galleries.search")} placeholder={t("galleries.search")} value={search} onChange={(event) => setSearch(event.target.value)} />
 				)}
 				{problem && <Note bad>{problem}</Note>}
 				{notice && <Note>{notice}</Note>}
 				{outOfOrder.length > 0 && (
 					<div className="gwa-note gwa-row">
-						<span>
-							Visitors see a different order in {outOfOrder.map((album) => `“${album.title}”`).join(", ")}.
-						</span>
+						<span>{t("albums.different", { albums: outOfOrder.map((album) => `“${album.title}”`).join(", ") })}</span>
 						<Button size="sm" className="gwa-push" disabled={applying} onClick={() => void applyOrder()}>
-							{applying ? "Updating…" : outOfOrder.length === 1 ? "Use this order in the album" : "Use this order in the albums"}
+							{applying ? t("albums.updating") : t("albums.use-order", { count: outOfOrder.length })}
 						</Button>
 					</div>
 				)}
-				{overview.galleries.length === 0 && <Note>No galleries yet. Create one and drop your pictures in.</Note>}
-				{overview.galleries.length > 0 && shown.length === 0 && <Note>No galleries match your search.</Note>}
+				{overview.galleries.length === 0 && <Note>{t("galleries.none")}</Note>}
+				{overview.galleries.length > 0 && shown.length === 0 && <Note>{t("galleries.no-match")}</Note>}
 				<ul className="gwa-cards" {...(words ? {} : handlers)}>
 					{shown.map((row, index) => (
 						<li key={row._key} className="gwa-slot" draggable={!words} data-key={row._key} data-drop={drop?.key === row._key ? drop.side : undefined}>
@@ -242,19 +242,19 @@ function GalleriesPage() {
 								<span>
 									<strong>{row.title}</strong>
 									<span className="gwa-quiet">
-										{plural(row.count, "picture")}
-										{row.status === "published" ? "" : ` · ${row.status}`}
+										{t("pictures", { count: row.count })}
+										{row.status === "published" ? "" : ` · ${t(row.status === "scheduled" ? "status.scheduled" : "status.draft")}`}
 									</span>
 								</span>
 							</Press>
 							{!words && shown.length > 1 && (
 								<span className="gwa-steps">
-									<button type="button" aria-label={`Move ${row.title} earlier`} disabled={index === 0} onClick={() => move(new Set([row._key]), index - 1)}>
+									<button type="button" aria-label={t("galleries.earlier", { title: row.title })} disabled={index === 0} onClick={() => move(new Set([row._key]), index - 1)}>
 										←
 									</button>
 									<button
 										type="button"
-										aria-label={`Move ${row.title} later`}
+										aria-label={t("galleries.later", { title: row.title })}
 										disabled={index === shown.length - 1}
 										onClick={() => move(new Set([row._key]), index + 2)}
 									>
@@ -321,7 +321,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 				const content: Block[] = Array.isArray(item.data[field]) ? item.data[field] : [];
 				const keyed = row.blockKey ? content.findIndex((block) => block._key === row.blockKey) : row.at;
 				const gallery = content[keyed];
-				if (gallery?._type !== "gallery") throw new Error("This gallery is no longer on its page.");
+				if (gallery?._type !== "gallery") throw new Error(t("error.gallery-gone"));
 				setTitle(String(item.data.title ?? ""));
 				setImages(withKeys(Array.isArray(gallery.images) ? gallery.images : []));
 				setColumns(gallery.columns ?? 3);
@@ -346,7 +346,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 		const follow = (event: MouseEvent) => {
 			const link = (event.target as Element).closest?.("a[href]");
 			if (!link || link.getAttribute("target") === "_blank" || event.ctrlKey || event.metaKey) return;
-			if (confirm("Leave without saving this gallery?")) return;
+			if (confirm(t("confirm.leave"))) return;
 			event.preventDefault();
 			event.stopPropagation();
 		};
@@ -363,7 +363,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			.filter((file) => file.type.startsWith("image/") || /\.(avif|jxl|heic)$/i.test(file.name))
 			.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 		if (!files.length) {
-			setError("Those files aren't pictures.");
+			setError(t("error.not-pictures"));
 			return;
 		}
 		setError("");
@@ -371,7 +371,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 		const failed: string[] = [];
 		let done = 0;
 		let next = 0;
-		setBusy(`Uploading 0 of ${files.length}…`);
+		setBusy(t("busy.uploading", { done: 0, total: files.length }));
 		const worker = async () => {
 			while (next < files.length) {
 				const index = next++;
@@ -390,23 +390,23 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 				} catch (reason) {
 					failed.push(`${file.name}: ${messageOf(reason)}`);
 				}
-				setBusy(`Uploading ${++done} of ${files.length}…`);
+				setBusy(t("busy.uploading", { done: ++done, total: files.length }));
 			}
 		};
 		await Promise.all(Array.from({ length: UPLOADS_AT_ONCE }, worker));
 		const good = added.filter((image) => image !== undefined);
 		if (good.length) changeImages((images) => [...images, ...good]);
-		if (failed.length) setError(`${plural(failed.length, "picture")} couldn't be uploaded:\n${failed.join("\n")}`);
+		if (failed.length) setError(`${t("error.uploads", { count: failed.length })}\n${failed.join("\n")}`);
 		setBusy("");
 	};
 
 	const save = async (publish: boolean) => {
 		if (!entry) return;
 		if (!title.trim()) {
-			setError("Give the gallery a title first.");
+			setError(t("error.no-title"));
 			return;
 		}
-		setBusy(publish ? "Publishing…" : "Saving…");
+		setBusy(t(publish ? "busy.publishing" : "busy.saving"));
 		setError("");
 		setNotice("");
 		try {
@@ -443,7 +443,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			const live = saved.item.status === "published";
 			if (live) setPath(await addressOf(here));
 			setNotice(
-				(publish ? "Published." : live ? "Saved as a draft. Visitors still see the published version." : "Saved as a draft.") +
+				t(publish ? "done.published" : live ? "done.saved-live" : "done.saved") +
 					(waiting.length ? ` ${publishYourself(waiting)}` : ""),
 			);
 		} catch (reason) {
@@ -455,9 +455,8 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 
 	const unpublish = async () => {
 		if (!entry?.item) return;
-		const what = row?.alone === false ? `Unpublish the whole page "${title}", with everything else on it?` : `Unpublish "${title}"?`;
-		if (!confirm(`${what} Visitors won't see it on the site or in albums until you publish it again. Nothing is deleted.`)) return;
-		setBusy("Unpublishing…");
+		if (!confirm(t(row?.alone === false ? "confirm.unpublish-page" : "confirm.unpublish", { title }))) return;
+		setBusy(t("busy.unpublishing"));
 		setError("");
 		setNotice("");
 		try {
@@ -465,7 +464,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			await call(`${here}/unpublish`, "POST", { _rev: entry.rev });
 			const { item, _rev } = await call<{ item: Entry; _rev?: string }>(here);
 			setEntry({ ...entry, item, rev: _rev });
-			setNotice("Unpublished. It's now a draft that only people who can sign in will see.");
+			setNotice(t("done.unpublished"));
 		} catch (reason) {
 			setError(messageOf(reason));
 		} finally {
@@ -474,8 +473,8 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 	};
 
 	const trash = async () => {
-		if (!entry?.item || !confirm(`Move "${title}" to the trash? Its pictures stay in the media library.`)) return;
-		setBusy("Moving to the trash…");
+		if (!entry?.item || !confirm(t("confirm.trash", { title }))) return;
+		setBusy(t("busy.trash"));
 		try {
 			await call(entryPathOf({ collection, id: entry.item.id }), "DELETE");
 			onClose();
@@ -502,64 +501,64 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 	);
 
 	const back = () => {
-		if (!unsaved || confirm("Leave without saving this gallery?")) onClose();
+		if (!unsaved || confirm(t("confirm.leave"))) onClose();
 	};
-	if (!entry) return error ? <><Note bad>{error}</Note><div><Button onClick={onClose}>Back to galleries</Button></div></> : <Loader />;
+	if (!entry) return error ? <><Note bad>{error}</Note><div><Button onClick={onClose}>{t("galleries.back")}</Button></div></> : <Loader />;
 
 	const working = busy !== "";
 	const live = entry.item?.status === "published";
 	const waiting = live && !!entry.item?.draftRevisionId && entry.item.draftRevisionId !== entry.item.liveRevisionId;
-	const status = !entry.item ? "Not saved yet" : waiting ? "Published, with changes visitors can't see yet" : live ? "Published" : entry.item.status === "scheduled" ? "Scheduled" : "Draft";
+	const status = t(!entry.item ? "status.new" : waiting ? "status.changed" : live ? "status.published" : entry.item.status === "scheduled" ? "status.scheduled" : "status.draft");
 	const coverKey = coverOf(images, cover)?._key;
 	const editingIndex = images.findIndex((image) => image._key === editing);
 	return (
 		<>
 			<div className="gwa-row">
 				<Button variant="ghost" onClick={back}>
-					← Galleries
+					← {t("galleries")}
 				</Button>
 				<span className="gwa-push gwa-quiet" role="status">
-					{busy || (dirty ? `${status} · Unsaved changes` : status)}
+					{busy || (dirty ? t("status.unsaved", { status }) : status)}
 				</span>
 				{path && live && (
 					<a className="gwa-link" href={path} target="_blank" rel="noopener">
-						View
+						{t("action.view")}
 					</a>
 				)}
 				<Button disabled={working || !dirty} onClick={() => void save(false)}>
-					Save draft
+					{t("action.save")}
 				</Button>
 				{live && (
 					<Button disabled={working} onClick={() => void unpublish()}>
-						Unpublish
+						{t("action.unpublish")}
 					</Button>
 				)}
 				<Button variant="primary" disabled={working || (live && !waiting && !dirty)} onClick={() => void save(true)}>
-					Publish
+					{t("action.publish")}
 				</Button>
 			</div>
 			{error && <Note bad>{error}</Note>}
 			{notice && <Note>{notice}</Note>}
 
 			<label className="gwa-field">
-				<span>Title</span>
+				<span>{t("gallery.title")}</span>
 				<input value={title} maxLength={200} autoFocus={!row} onChange={(event) => change(setTitle)(event.target.value)} />
 			</label>
 
 			<label className="gwa-field">
-				<span>Description (optional)</span>
+				<span>{t("gallery.description")}</span>
 				<textarea rows={3} value={description} onChange={(event) => change(setDescription)(event.target.value)} />
-				<span className="gwa-quiet">Shown above the pictures, and under the cover in albums.</span>
+				<span className="gwa-quiet">{t("gallery.description-help")}</span>
 			</label>
 
 			<DropArea disabled={working} onFiles={(files) => void upload(files)}>
-				<strong>Drop pictures here</strong>
+				<strong>{t("gallery.drop")}</strong>
 				<div className="gwa-row">
 					<Button variant="primary" disabled={working} onClick={() => fileInput.current?.click()}>
-						Upload pictures
+						{t("gallery.upload")}
 					</Button>
 					<Button disabled={working} onClick={() => setPicking(true)}>
-						Choose from media library
+						{t("gallery.choose")}
 					</Button>
 				</div>
 				<input
@@ -579,17 +578,17 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			{images.length > 0 && (
 				<>
 					<div className="gwa-row">
-						<h2>{plural(images.length, "picture")}</h2>
-						<span className="gwa-quiet">Drag to reorder. Click a picture to caption it or make it the cover.</span>
+						<h2>{t("pictures", { count: images.length })}</h2>
+						<span className="gwa-quiet">{t("gallery.help")}</span>
 						<span className="gwa-push" />
 						<Button size="sm" onClick={() => setSelected(new Set(images.map((image) => image._key!)))}>
-							Select all
+							{t("gallery.select-all")}
 						</Button>
 						<Button size="sm" onClick={() => changeImages(sortImages)}>
-							Sort by caption
+							{t("gallery.sort")}
 						</Button>
 						<Button size="sm" onClick={() => changeImages((images) => [...images].reverse())}>
-							Reverse order
+							{t("gallery.reverse")}
 						</Button>
 					</div>
 					<Tiles images={images} coverKey={coverKey} selected={selected} onCheck={check} onOpen={setEditing} onMove={(keys, index) => changeImages((images) => moveItems(images, keys, index))} />
@@ -597,17 +596,17 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			)}
 			{selected.size > 0 && (
 				<div className="gwa-bar gwa-row">
-					<strong>{selected.size} selected</strong>
+					<strong>{t("gallery.selected", { count: selected.size })}</strong>
 					{selected.size === 1 && (
 						<Button size="sm" onClick={() => change(setCover)([...selected][0])}>
-							Use as cover
+							{t("picture.use-as-cover")}
 						</Button>
 					)}
 					<Button size="sm" onClick={() => changeImages((images) => moveItems(images, selected, 0))}>
-						Move to start
+						{t("gallery.to-start")}
 					</Button>
 					<Button size="sm" onClick={() => changeImages((images) => moveItems(images, selected, images.length))}>
-						Move to end
+						{t("gallery.to-end")}
 					</Button>
 					<Button
 						size="sm"
@@ -617,19 +616,19 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 							setSelected(new Set());
 						}}
 					>
-						Remove from gallery
+						{t("gallery.remove")}
 					</Button>
 					<Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-						Clear
+						{t("gallery.clear")}
 					</Button>
 				</div>
 			)}
 
 			<section className="gwa-panel">
-				<h2>Look</h2>
+				<h2>{t("look")}</h2>
 				<div className="gwa-fields">
 					<label className="gwa-field">
-						<span>Columns</span>
+						<span>{t("look.columns")}</span>
 						<select value={columns} onChange={(event) => change(setColumns)(Number(event.target.value))}>
 							{[...new Set([1, 2, 3, 4, 5, 6, columns])].map((count) => (
 								<option key={count}>{count}</option>
@@ -638,12 +637,12 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 					</label>
 					{LOOK_KEYS.map((key) => (
 						<label key={key} className="gwa-field">
-							<span>{LOOK[key].label}</span>
+							<span>{t(`look.${key}`)}</span>
 							<select value={look[key] ?? "default"} onChange={(event) => change(setLook)({ ...look, [key]: event.target.value })}>
-								<option value="default">Same as the rest of the site</option>
+								<option value="default">{t("look.default")}</option>
 								{choicesOf(key).map((choice) => (
 									<option key={choice.value} value={choice.value}>
-										{choice.label}
+										{t(`look.${key}.${choice.value}`)}
 									</option>
 								))}
 							</select>
@@ -654,7 +653,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 
 			{albums.length > 0 && (
 				<section className="gwa-panel">
-					<h2>Show in albums</h2>
+					<h2>{t("albums.show-in")}</h2>
 					{albums.map((album, index) => (
 						<label key={`${album.collection}:${album.id}:${album.at}`} className="gwa-row">
 							<input
@@ -671,12 +670,12 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 			{entry.item && (
 				<div className="gwa-row">
 					<a className="gwa-link" href={`/_emdash/admin/content/${encodeURIComponent(collection)}/${encodeURIComponent(entry.item.id)}`}>
-						Open in the page editor
+						{t("action.page-editor")}
 					</a>
 					<span className="gwa-push" />
 					{(row?.alone ?? true) && (
 						<Button variant="destructive" disabled={working} onClick={() => void trash()}>
-							Move to trash
+							{t("action.trash")}
 						</Button>
 					)}
 				</div>
@@ -704,7 +703,7 @@ function GalleryEditor({ row, overview, onClose }: { row?: GalleryRow; overview:
 				hideUrlInput
 				mediaKind="image"
 				mimeTypeFilter="image/"
-				title="Add pictures"
+				title={t("gallery.add")}
 				onSelect={(item) => changeImages((images) => [...images, imageFromMedia(item)])}
 				onSelectMany={(items) => changeImages((images) => [...images, ...items.map(imageFromMedia)])}
 			/>
@@ -853,18 +852,20 @@ interface TileProps {
 }
 
 const Tile = React.memo(function Tile({ image, index, cover, on, drop, onCheck, onOpen }: TileProps) {
-	const name = image.caption || image.alt || "No caption";
+	// This part is memoized, so it has to follow the language itself
+	useLingui();
+	const name = image.caption || image.alt || t("picture.no-caption");
 	return (
 		<li className="gwa-tile" draggable data-key={image._key} data-on={on ? "" : undefined} data-drop={drop}>
-			<Press aria-label={`Edit picture ${index + 1}${cover ? ", the cover" : ""}: ${name}`} onPress={() => onOpen(image._key!)}>
+			<Press aria-label={t(cover ? "picture.edit-cover" : "picture.edit", { number: index + 1, name })} onPress={() => onOpen(image._key!)}>
 				<Thumb image={image} />
 				<span className={image.caption || image.alt ? undefined : "gwa-quiet"}>{name}</span>
 			</Press>
-			{cover && <span className="gwa-badge" aria-hidden="true">Cover</span>}
+			{cover && <span className="gwa-badge" aria-hidden="true">{t("picture.cover")}</span>}
 			<label>
 				<input
 					type="checkbox"
-					aria-label={`Select picture ${index + 1}`}
+					aria-label={t("picture.select", { number: index + 1 })}
 					checked={on}
 					onChange={(event) => onCheck(image._key!, (event.nativeEvent as MouseEvent).shiftKey)}
 				/>
@@ -896,19 +897,19 @@ function PictureDialog({ image, index, total, isCover, onCover, onChange, onPlac
 		else setPlace(String(index + 1));
 	};
 	return (
-		<dialog ref={dialog} className="gwa-dialog" aria-label={`Picture ${index + 1} of ${total}`} onClose={onClose}>
+		<dialog ref={dialog} className="gwa-dialog" aria-label={t("picture.dialog", { number: index + 1, total })} onClose={onClose}>
 			<img src={urlOf(image)} alt="" />
 			<label className="gwa-field">
-				<span>Caption</span>
+				<span>{t("picture.caption")}</span>
 				<textarea rows={2} autoFocus value={image.caption ?? ""} onChange={(event) => onChange({ caption: event.target.value || undefined })} />
 			</label>
 			<label className="gwa-field">
-				<span>Description for people who can't see the picture</span>
+				<span>{t("picture.alt")}</span>
 				<input value={image.alt ?? ""} onChange={(event) => onChange({ alt: event.target.value })} />
 			</label>
 			<div className="gwa-row">
 				<label className="gwa-row">
-					Position
+					{t("picture.position")}
 					<input
 						type="number"
 						min={1}
@@ -919,20 +920,20 @@ function PictureDialog({ image, index, total, isCover, onCover, onChange, onPlac
 						onBlur={applyPlace}
 						onKeyDown={(event) => event.key === "Enter" && applyPlace()}
 					/>
-					of {total}
+					{t("picture.of-total", { total })}
 				</label>
 				<Button disabled={isCover} onClick={onCover}>
-					{isCover ? "This is the cover" : "Use as cover"}
+					{t(isCover ? "picture.is-cover" : "picture.use-as-cover")}
 				</Button>
 				<span className="gwa-push" />
 				<Button disabled={index === 0} onClick={() => onStep(-1)}>
-					Previous
+					{t("picture.previous")}
 				</Button>
 				<Button disabled={index === total - 1} onClick={() => onStep(1)}>
-					Next
+					{t("picture.next")}
 				</Button>
 				<Button variant="primary" onClick={onClose}>
-					Done
+					{t("picture.done")}
 				</Button>
 			</div>
 		</dialog>
