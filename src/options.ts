@@ -112,6 +112,41 @@ export function entryPath(
 	return path.includes("{") ? undefined : path;
 }
 
+type SiteLocale = string | { codes: readonly string[]; path: string };
+
+/** The parts of a site's Astro settings that change the address of a page. */
+export interface SiteRouting {
+	base?: string;
+	trailingSlash?: "always" | "never" | "ignore";
+	i18n?: {
+		defaultLocale: string;
+		locales: readonly SiteLocale[];
+		routing?: { prefixDefaultLocale?: boolean } | string;
+	};
+}
+
+/**
+ * Turn a path from `entryPath` into a link that works on this site: with its base, the language's prefix, and the
+ * slash at the end that the site wants. Undefined when the site doesn't have the language. EmDash's own links
+ * follow the same rules, but the function that makes them isn't public.
+ */
+export function sitePath(path: string, locale: string | null | undefined, site: SiteRouting): string | undefined {
+	const { i18n, trailingSlash } = site;
+	let prefix = "";
+	if (i18n && locale && i18n.locales.length > 1) {
+		const has = (each: SiteLocale, code: string) =>
+			typeof each === "string" ? each === code : each.path === code || each.codes.includes(code);
+		const found = i18n.locales.find((each) => has(each, locale));
+		if (found === undefined) return undefined;
+		const prefixDefault = typeof i18n.routing === "object" && i18n.routing.prefixDefaultLocale;
+		if (prefixDefault || !has(found, i18n.defaultLocale)) prefix = `/${typeof found === "string" ? found : found.path}`;
+	}
+	let full = prefix + path;
+	if (trailingSlash === "always" && !full.endsWith("/")) full += "/";
+	if (trailingSlash === "never" && full !== "/") full = full.replace(/\/$/, "");
+	return (site.base ?? "").replace(/\/$/, "") + full;
+}
+
 export interface GalleryImage {
 	_type?: string;
 	_key?: string;
