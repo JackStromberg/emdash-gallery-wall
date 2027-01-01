@@ -1,0 +1,101 @@
+---
+/** Replaces how EmDash's built-in Gallery block is shown. The saved block is not changed. */
+import { getPluginSettings } from "emdash";
+import { Image } from "emdash/ui";
+
+import { columnSteps, galleryImages, middleRatio, pageOf, PLUGIN_ID, ratioOf, siteLook } from "../options.js";
+import type { GalleryImage } from "../options.js";
+import { mediaValue, originalUrl } from "./media.js";
+import "../styles/gallery-wall.css";
+
+interface Props {
+	node: { _type: "gallery"; _key?: string; images?: GalleryImage[]; columns?: number };
+	/** Show every picture, without pages. */
+	whole?: boolean;
+}
+
+const { node, whole = Astro.isPrerendered } = Astro.props;
+const images = galleryImages([node]);
+if (!images.length) return;
+
+const settings = await getPluginSettings(PLUGIN_ID);
+const look = siteLook(settings);
+const columns = columnSteps(node.columns);
+const ratios = images.map(ratioOf);
+const middle = middleRatio(ratios);
+const sizes = `(max-width: 480px) ${Math.round(100 / columns.narrow)}vw, (max-width: 720px) ${Math.round(100 / columns.medium)}vw, ${Math.round(1200 / columns.wide)}px`;
+const clean = (key?: string) => (key ?? "").replace(/[^\w-]/g, "");
+
+// Each gallery on a page has its own page number in the address. Pages built ahead of time can't read it, so they show everything.
+const param = `gallery-${clean(node._key) || "page"}`;
+const page = pageOf(images.length, whole ? 0 : settings.perPage, whole ? 1 : Astro.url.searchParams.get(param));
+const shown = images.slice(page.start, page.end);
+const pageLink = (number: number) => {
+	const query = new URLSearchParams(Astro.url.searchParams);
+	if (number > 1) query.set(param, String(number));
+	else query.delete(param);
+	return Astro.url.pathname + (query.size ? `?${query}` : "");
+};
+const anchor = (image: GalleryImage, index: number) => `gw-${clean(image._key) || index + 1}`;
+---
+
+<div
+	class="gallery-wall"
+	data-layout={look.layout}
+	data-shape={look.shape}
+	data-gap={look.gap}
+	data-captions={look.captions}
+	data-viewer={look.viewer}
+	data-gallery={param}
+	data-total={images.length}
+	data-start={page.start}
+	style={`--gw-wide:${columns.wide};--gw-medium:${columns.medium};--gw-narrow:${columns.narrow};--gw-middle:${middle}`}
+>
+	<div class="gallery-wall__items" role="list">
+		{
+			shown.map((image, offset) => {
+				const index = page.start + offset;
+				return (
+				<div
+					class="gallery-wall__item"
+					role="listitem"
+					id={anchor(image, index)}
+					style={`--gw-ratio:${ratios[index] ?? middle}`}
+					data-size-unknown={ratios[index] === undefined ? "" : undefined}
+				>
+					<a class="gallery-wall__link" href={originalUrl(image)}>
+						<Image image={mediaValue(image)} sizes={sizes} class="gallery-wall__image" />
+					</a>
+					{image.caption && <div class="gallery-wall__caption">{image.caption}</div>}
+				</div>
+				);
+			})
+		}
+	</div>
+	{
+		page.pages > 1 && (
+			<nav class="gallery-wall__pages" aria-label="Gallery pages">
+				{page.current > 1 && (
+					<a class="gallery-wall__page" href={pageLink(page.current - 1)} rel="prev">
+						Previous pictures
+					</a>
+				)}
+				{page.current < page.pages && (
+					<a class="gallery-wall__page" href={pageLink(page.current + 1)} rel="next" data-more>
+						More pictures
+					</a>
+				)}
+				<span class="gallery-wall__shown" aria-live="polite">
+					{page.start + 1}–{page.end} of {images.length}
+				</span>
+			</nav>
+		)
+	}
+</div>
+
+<script>
+	import { startGalleries } from "../client/viewer.js";
+
+	startGalleries();
+	document.addEventListener("astro:page-load", startGalleries);
+</script>

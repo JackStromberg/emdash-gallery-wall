@@ -1,0 +1,12 @@
+---
+/** Shows the gallery's description. The stylesheet and the viewer read the data-* values for the gallery that follows. */
+import { detailsIn, knownLook } from "../options.js";
+
+const look = knownLook(Astro.props.node);
+const data = Object.fromEntries(Object.entries(look).map(([key, value]) => [`data-${key}`, value]));
+const { description } = detailsIn(Astro.props.node);
+---
+
+<div class="gallery-wall-style" hidden={!description} {...data}>
+	{description && <p class="gallery-wall-style__description">{description}</p>}
+</div>

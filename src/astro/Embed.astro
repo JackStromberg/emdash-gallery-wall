@@ -1,0 +1,53 @@
+---
+/** Shows a gallery that lives on another page. Nothing is copied, so it always matches that page. */
+import { getPluginSettings } from "emdash";
+
+import { galleriesIn, PLUGIN_ID, previewCount } from "../options.js";
+import Album from "./Album.astro";
+import { chosenPage } from "./entry.js";
+import Gallery from "./Gallery.astro";
+import GalleryStyle from "./GalleryStyle.astro";
+import "../styles/gallery-wall.css";
+
+interface Props {
+	node: { gallery?: string; show?: string; count?: number };
+}
+
+const { node } = Astro.props;
+const cover = node.show === "cover";
+const page = cover ? undefined : await chosenPage(node.gallery);
+const galleries = page?.contents.flatMap(galleriesIn) ?? [];
+const first = galleries[0];
+if (!cover && !first) return;
+
+const images = galleries.flatMap(({ gallery }) => gallery.images);
+const preview = node.show === "preview" && images.slice(0, previewCount(node.count));
+const countLabel = (await getPluginSettings(PLUGIN_ID)).countLabel ?? "pictures";
+---
+
+{cover && <Album node={{ galleries: [{ page: node.gallery }], columns: 2 }} />}
+{
+	preview && first && (
+		<>
+			<GalleryStyle node={first.style} />
+			<Gallery node={{ ...first.gallery, images: preview }} whole />
+			{page?.href && preview.length < images.length && (
+				<p class="gallery-wall-all">
+					<a href={page.href}>
+						See all {images.length} {countLabel}
+					</a>
+				</p>
+			)}
+		</>
+	)
+}
+{
+	!cover &&
+		!preview &&
+		galleries.map(({ style, gallery }) => (
+			<>
+				<GalleryStyle node={style} />
+				<Gallery node={gallery} />
+			</>
+		))
+}

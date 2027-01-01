@@ -1,0 +1,11 @@
+import Album from "./Album.astro";
+import Embed from "./Embed.astro";
+import Gallery from "./Gallery.astro";
+import GalleryStyle from "./GalleryStyle.astro";
+
+export const blockComponents = {
+	gallery: Gallery,
+	"gallery-wall-style": GalleryStyle,
+	"gallery-wall-album": Album,
+	"gallery-wall-embed": Embed,
+};

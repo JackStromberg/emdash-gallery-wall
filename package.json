@@ -1,0 +1,45 @@
+{
+  "name": "emdash-gallery-wall",
+  "version": "0.4.0",
+  "description": "Manage photo galleries in EmDash CMS: uncropped layouts, a full-size viewer, albums and bulk uploads",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./admin": "./src/admin.tsx",
+    "./astro": "./src/astro/index.ts"
+  },
+  "files": [
+    "src",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "screenshots": "node demo/run.mjs"
+  },
+  "keywords": [
+    "emdash",
+    "emdash-plugin",
+    "astro",
+    "gallery",
+    "photo-gallery",
+    "lightbox",
+    "album",
+    "masonry"
+  ],
+  "author": "Jack Stromberg",
+  "license": "MIT",
+  "homepage": "https://github.com/jackstromberg/emdash-gallery-wall#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jackstromberg/emdash-gallery-wall.git"
+  },
+  "bugs": "https://github.com/jackstromberg/emdash-gallery-wall/issues",
+  "peerDependencies": {
+    "@cloudflare/kumo": "^2.19.0",
+    "@emdash-cms/admin": ">=1.8.0",
+    "astro": ">=6.0.0-beta.0",
+    "emdash": ">=1.8.0",
+    "react": "^18.0.0 || ^19.0.0"
+  }
+}

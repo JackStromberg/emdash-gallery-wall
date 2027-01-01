@@ -1,0 +1,64 @@
+---
+import { getPluginSettings } from "emdash";
+import { Image } from "emdash/ui";
+
+import { columnSteps, galleryImages, pageDetails, PLUGIN_ID } from "../options.js";
+import { chosenPage } from "./entry.js";
+import { mediaValue } from "./media.js";
+import "../styles/gallery-wall.css";
+
+interface Props {
+	node: { galleries?: Array<{ page?: string; title?: string; cover?: string }>; columns?: number };
+}
+
+const { node } = Astro.props;
+const countLabel = (await getPluginSettings(PLUGIN_ID)).countLabel ?? "pictures";
+const columns = columnSteps(node.columns);
+
+const cards = await Promise.all(
+	(Array.isArray(node.galleries) ? node.galleries : []).map(async (item) => {
+		// Pages that were deleted or unpublished are left out
+		const page = await chosenPage(item?.page);
+		if (!page?.href) return;
+		const { data, href } = page;
+		const images = page.contents.flatMap(galleryImages);
+		const details = page.contents.map(pageDetails);
+		const cover = details.find((each) => each.cover)?.cover;
+		return {
+			href,
+			title: item.title || data.title,
+			cover: item.cover || (cover && { ...mediaValue(cover), alt: "" }),
+			count: images.length,
+			description: details.find((each) => each.description)?.description,
+		};
+	}),
+);
+const shown = cards.filter((card) => card !== undefined);
+if (!shown.length) return;
+---
+
+<div
+	class="gallery-wall-album"
+	style={`--gw-wide:${columns.wide};--gw-medium:${columns.medium};--gw-narrow:${columns.narrow}`}
+>
+	<div class="gallery-wall-album__items" role="list">
+		{
+			shown.map((card) => (
+				<div role="listitem">
+					<a class="gallery-wall-album__link" href={card.href}>
+						<span class="gallery-wall-album__cover">
+							{card.cover && <Image image={card.cover} alt="" sizes="(max-width: 480px) 50vw, 400px" />}
+						</span>
+						<span class="gallery-wall-album__title">{card.title}</span>
+						{card.description && <span class="gallery-wall-album__description">{card.description}</span>}
+						{card.count > 1 && (
+							<span class="gallery-wall-album__count">
+								{card.count} {countLabel}
+							</span>
+						)}
+					</a>
+				</div>
+			))
+		}
+	</div>
+</div>

@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { columnSteps, entryPath, galleryImages, knownLook, middleRatio, pageOf, ratioOf, siteLook } from "../src/options.ts";
+
+test("unknown and default choices are dropped", () => {
+	assert.deepEqual(knownLook({ layout: "masonry", gap: "default", captions: 4, shape: "toString", other: "x" }), { layout: "masonry" });
+	assert.deepEqual(knownLook(null), {});
+});
+
+test("saved settings win over the plugin's defaults", () => {
+	assert.deepEqual(siteLook({ gap: "large", layout: "gone" }), {
+		layout: "justified", shape: "square", gap: "large", captions: "below", viewer: "on",
+	});
+});
+
+test("columns", () => {
+	assert.deepEqual(columnSteps(5), { wide: 5, medium: 3, narrow: 2 });
+	assert.deepEqual(columnSteps(1), { wide: 1, medium: 1, narrow: 1 });
+	for (const odd of [undefined, 0, -2, 2.5, "4", NaN]) assert.equal(columnSteps(odd).wide, 3);
+	assert.equal(columnSteps(500).wide, 12);
+});
+
+test("ratios", () => {
+	assert.equal(ratioOf({ width: 640, height: 480 }), 1.333);
+	assert.equal(ratioOf({ width: 640 }), undefined);
+	assert.equal(middleRatio([undefined, 2, 1, 1.5]), 1.5);
+	assert.equal(middleRatio([undefined]), 1.5);
+});
+
+test("page addresses", () => {
+	const entry = { id: "01X", slug: "windows 95", date: "2026-02-03T00:00:00Z" };
+	assert.equal(entryPath("/{slug}", "pages", entry), "/windows%2095");
+	assert.equal(entryPath(null, "pages", entry), "/pages/windows%2095");
+	assert.equal(entryPath("/{year}/{month}/{day}/{id}", "posts", entry), "/2026/02/03/01X");
+	assert.equal(entryPath("/{year}/{slug}", "posts", { ...entry, date: null }), undefined);
+});
+
+test("gallery pictures are found, and damaged ones skipped", () => {
+	const image = { asset: { _ref: "a" } };
+	assert.deepEqual(galleryImages([{ _type: "block" }, { _type: "gallery", images: [image, null, {}] }, null]), [image]);
+	assert.deepEqual(galleryImages("text"), []);
+});
+
+test("gallery pages", () => {
+	assert.deepEqual(pageOf(193, 60, null), { current: 1, pages: 4, start: 0, end: 60 });
+	assert.deepEqual(pageOf(193, 60, "4"), { current: 4, pages: 4, start: 180, end: 193 });
+	assert.deepEqual(pageOf(193, 0, "3"), { current: 1, pages: 1, start: 0, end: 193 });
+	assert.equal(pageOf(193, undefined, "99").current, 4);
+	assert.equal(pageOf(193, "x", "-1").end, 60);
+	assert.equal(pageOf(60, 60, "2").pages, 1);
+	assert.deepEqual(pageOf(0, 60, "abc"), { current: 1, pages: 1, start: 0, end: 0 });
+});
