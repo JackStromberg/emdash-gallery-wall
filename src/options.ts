@@ -150,7 +150,18 @@ export function sitePath(path: string, locale: string | null | undefined, site: 
 export interface GalleryImage {
 	_type?: string;
 	_key?: string;
-	asset?: { _type?: string; _ref?: string; id?: string; url?: string; src?: string; provider?: string };
+	asset?: {
+		_type?: string;
+		_ref?: string;
+		id?: string;
+		url?: string;
+		src?: string;
+		provider?: string;
+		alt?: string;
+		width?: number;
+		height?: number;
+		meta?: { storageKey?: unknown };
+	};
 	alt?: string;
 	caption?: string;
 	width?: number;
@@ -159,6 +170,31 @@ export interface GalleryImage {
 	focalY?: number;
 	blurhash?: string;
 	dominantColor?: string;
+}
+
+const LOCAL_FILE = "/_emdash/api/media/file/";
+
+/**
+ * Fill in the address, size and alt text of a picture that keeps them with its media, as pictures from a seed file do.
+ * Files are found by their storage key, not by their media ID.
+ */
+export function withMedia(image: GalleryImage): GalleryImage {
+	const { asset } = image;
+	if (!asset) return image;
+	const key = asset.meta?.storageKey;
+	const local = !asset.provider || asset.provider === "local";
+	const url = asset.url || asset.src || (local && typeof key === "string" && key ? LOCAL_FILE + key.split("/").map(encodeURIComponent).join("/") : undefined);
+	const alt = image.alt || asset.alt || image.alt;
+	const width = image.width ?? asset.width;
+	const height = image.height ?? asset.height;
+	if (url === asset.url && alt === image.alt && width === image.width && height === image.height) return image;
+	return {
+		...image,
+		asset: url ? { ...asset, url } : asset,
+		...(alt ? { alt } : {}),
+		...(width ? { width } : {}),
+		...(height ? { height } : {}),
+	};
 }
 
 /**
@@ -212,7 +248,7 @@ export function galleryImages(content: unknown): GalleryImage[] {
 	if (!Array.isArray(content)) return [];
 	return content.flatMap((block) =>
 		block?._type === "gallery" && Array.isArray(block.images)
-			? block.images.filter((image: GalleryImage | null) => image?.asset)
+			? block.images.filter((image: GalleryImage | null) => image?.asset).map(withMedia)
 			: [],
 	);
 }

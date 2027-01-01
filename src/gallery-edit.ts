@@ -1,5 +1,5 @@
 /** Changes to galleries, without any screen or network code, so they can be tested alone. */
-import { detailsIn, knownLook } from "./options.js";
+import { detailsIn, knownLook, withMedia } from "./options.js";
 import type { GalleryImage, Look } from "./options.js";
 
 export interface Block {
@@ -53,10 +53,10 @@ export function sortImages(images: GalleryImage[]): GalleryImage[] {
 	return [...images].sort((a, b) => name(a).localeCompare(name(b), undefined, { numeric: true, sensitivity: "base" }));
 }
 
-/** Every picture needs its own key, and older or hand-made content may lack some. */
+/** Every picture needs its own key and its address, and older or hand-made content may lack some. */
 export function withKeys(images: GalleryImage[]): GalleryImage[] {
 	const seen = new Set<string>();
-	return images.map((image) => {
+	return images.map(withMedia).map((image) => {
 		const next = image._key && !seen.has(image._key) ? image : { ...image, _key: newKey() };
 		seen.add(next._key!);
 		return next;
